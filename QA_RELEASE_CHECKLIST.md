@@ -282,3 +282,25 @@ Chromium keyboard/safe-area simulation is not physical-device proof. PR #6 remai
 **Visual evidence inspected:** `v62-mobile-photo-editing-clean.png`, `v62-mobile-photo-controls-sticky-preview.png`, `v62-real-photo-cutout.png`, `v62-real-photo-recovery-export-preview.png`, and `v62-desktop-selected-layer.png`. [Open the run's visual evidence artifact](https://github.com/studio-gh/story-studio/actions/runs/46454987076/artifacts/15395167952).
 
 **Limitations:** These are Chromium desktop/mobile viewport tests, not a post-change physical Android or iOS test. The owner's recording was used as the before-state reference; the updated build still needs a real-device review. This does not approve V62 for release.
+
+
+## 2026-11-30 — Photo placement and mobile color sampling (PR #6)
+
+**Why this changed:** The owner's Android recording showed two concrete friction points in the photo flow: the imported photo felt too small on the story canvas, and the mobile photo panel exposed an eyedropper action that produced the "Could not sample color" message and a large sampling overlay.
+
+**Changes on the existing V62 branch:**
+- New photos are fitted inside 86% of the story canvas width and 72% of its height, preserving the source aspect ratio. This makes a portrait photo noticeably larger while keeping it inside the editable area.
+- The screen-eyedropper button is hidden in the mobile photo panel. The manual HEX color field remains available for photo-outline color.
+- The existing mobile photo layout remains: preview pinned while the photo tools scroll independently, creation dock hidden during layer editing, and the fixed bottom navigation kept clear.
+
+**Verified evidence:** [GitHub Actions run #310](https://github.com/studio-gh/story-studio/actions/runs/46457084609) — successful on exact PR #6 commit `6ecb75be9e7cd7c9b5a926b31d14c28f1f2611f8`.
+- PT-BR/EN, live text editing, arc and circular text, shape editing, compact keyboard layouts at 460/320/280 px, and desktop selected-layer editing passed.
+- For the 320×400 portrait fixture, the new layer measured 430×537.5 logical units (86% canvas width, 60.5% canvas height) with the original 0.8 aspect ratio preserved.
+- The mobile photo panel had no creation dock or eyedropper button; the HEX field remained visible. The preview was sticky, the panel scrolled independently (1,450 px content in a 448 px viewport), and bottom padding remained 88 px.
+- A real 667×834 px photo was imported at 430×537.66 logical units. Background removal produced 132,720 transparent and 388,855 opaque pixels.
+- Draft recovery retained the same photo layer ID, asset ID, 62,743-character source data, and 667×834 px decoded dimensions after reload.
+- The mixed photo/shape/text PNG download was valid (77,531 bytes); the circular-text PNG was valid (74,620 bytes). The generated PNGs and visual screenshots were opened and inspected.
+
+**Visual evidence inspected:** `v62-mobile-real-photo-editing.png`, `v62-mobile-photo-editing-clean.png`, `v62-mobile-photo-controls-sticky-preview.png`, `v62-real-photo-cutout.png`, `v62-real-photo-recovery-export-preview.png`, and `v62-desktop-selected-layer.png`. [Open the full visual evidence artifact](https://github.com/studio-gh/story-studio/actions/runs/46457084609/artifacts/15396557432).
+
+**Limitations:** This is Chromium mobile/desktop emulation, not a post-change physical Android or iOS test. The owner's recording is the before-state reference; the updated photo flow still needs a real-device review. This does not approve V62 for release.
