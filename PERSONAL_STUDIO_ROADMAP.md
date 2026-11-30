@@ -14,6 +14,8 @@ The owner's real-device recording showed that the V62 mobile editing experience 
 
 That slice is implemented on the existing V62 branch and verified by [GitHub Actions #304](https://github.com/studio-gh/story-studio/actions/runs/46454987076), with visual evidence in [the run artifact](https://github.com/studio-gh/story-studio/actions/runs/46454987076/artifacts/15395167952). It is a measurable improvement, not a declaration that V62 is finished or approved. Physical Android review remains pending.
 
+The next focused refinement is also implemented and verified on the same branch: newly imported photos now fit within 86% of the story canvas width and 72% of its height, preserving their aspect ratio; the unreliable screen-eyedropper button is hidden in the mobile photo panel while manual HEX entry remains. [GitHub Actions #310](https://github.com/studio-gh/story-studio/actions/runs/46457084609) passed on commit `6ecb75be9e7cd7c9b5a926b31d14c28f1f2611f8`; its artifact includes a real-photo editing screenshot and inspected PNG exports. This is still Chromium evidence, not a post-change physical-device approval.
+
 **Priority order now:** (1) review the updated mobile photo flow on a real phone; (2) continue simplifying the remaining mobile editor panels and verify the desktop flow; (3) only after the editor experience is stable, return to P0.1, the local project library. Issue #10 (multiple named projects) remains open but deferred during this UX recovery.
 
 ## Principles
