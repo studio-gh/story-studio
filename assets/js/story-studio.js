@@ -1108,6 +1108,10 @@ function closeShapeMenu(){
   const keyboardOpen=document.body.classList.contains('keyboard-open');
   const compactSelectionPreview=mobile()&&!keyboardOpen&&(kind==='shape'||kind==='image');
   if(compactSelectionPreview){
+    stageWrap.dataset.v63StickyPreview='true';
+    stageWrap.style.setProperty('position','sticky','important');
+    stageWrap.style.setProperty('top','0px','important');
+    stageWrap.style.setProperty('z-index','90','important');
     stageWrap.dataset.v63ShapePreview='true';
     stageWrap.style.setProperty('display','flex','important');
     stageWrap.style.setProperty('flex-direction','column','important');
@@ -1127,7 +1131,11 @@ function closeShapeMenu(){
     stage.style.setProperty('max-width','100%','important');
     stage.style.setProperty('max-height','100%','important');
     stage.style.setProperty('aspect-ratio','9 / 16','important');
-  }else if(stageWrap.dataset.v63ShapePreview==='true'&&!keyboardOpen){
+  }else if(stageWrap.dataset.v63StickyPreview==='true'){
+    ['position','top','z-index'].forEach(prop=>stageWrap.style.removeProperty(prop));
+    delete stageWrap.dataset.v63StickyPreview;
+  }
+  if(!compactSelectionPreview&&stageWrap.dataset.v63ShapePreview==='true'&&!keyboardOpen){
     ['display','flex-direction','align-items','justify-content','box-sizing','height','min-height','max-height','padding'].forEach(prop=>stageWrap.style.removeProperty(prop));
     ['display','flex','height','min-height','max-height','aspect-ratio'].forEach(prop=>stage.style.removeProperty(prop));
     delete stageWrap.dataset.v63ShapePreview;
