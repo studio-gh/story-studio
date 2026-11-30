@@ -3903,7 +3903,29 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     flex:0 1 auto!important;height:100%!important;width:auto!important;
     max-width:100%!important;max-height:100%!important;aspect-ratio:9 / 16!important;
   }
+  body.v63-context-text #create.view.active .creation-dock,
+  body.v63-context-shape #create.view.active .creation-dock,
+  body.v63-context-photo #create.view.active .creation-dock{
+    display:none!important;
+  }
+  body:not(.keyboard-open).v63-context-photo #create.view.active .workspace .stage-wrap,
+  body:not(.keyboard-open).v63-context-shape #create.view.active .workspace .stage-wrap{
+    position:sticky!important;
+    top:0!important;
+    z-index:90!important;
+    background:rgba(255,252,244,.98)!important;
+    box-shadow:0 6px 18px rgba(44,44,44,.08)!important;
+  }
+  body:not(.keyboard-open).v63-context-photo #create.view.active .workspace .panel,
+  body:not(.keyboard-open).v63-context-shape #create.view.active .workspace .panel{
+    max-height:calc(100dvh - clamp(320px,42svh,430px) - 16px)!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+    padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;
+    scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;
+  }
 }
+#create .panel .field[hidden]{display:none!important}
 
 
 /* V62: keep mobile export feedback in its own row above the workspace. */

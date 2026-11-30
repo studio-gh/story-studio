@@ -839,9 +839,9 @@ jobs:
 
           await page.evaluate(async () => {
             const canvas = document.createElement('canvas');
-            canvas.width = 32; canvas.height = 32;
+            canvas.width = 320; canvas.height = 400;
             const context = canvas.getContext('2d');
-            context.fillStyle = '#ff9614'; context.fillRect(0,0,32,32);
+            context.fillStyle = '#ff9614'; context.fillRect(0,0,320,400);
             const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
             await window.handleFile(new File([blob],'story-studio-qa.png',{type:'image/png'}));
           });
@@ -856,6 +856,65 @@ jobs:
           console.log('PHOTO_CONTROLS_STATE:', JSON.stringify(photoControlsState));
           assert.equal(photoControlsState.display, 'block', 'Photo controls must appear after a photo is imported');
           assert.notEqual(photoControlsState.parent, 'none', 'Photo controls parent section must be revealed for the selected photo');
+          const photoEditingLayout = await page.evaluate(() => {
+            const photoControls=document.getElementById('imageControls');
+            const generalControls=document.getElementById('selectionPanelSection');
+            const dock=document.querySelector('#create .creation-dock');
+            const panel=document.querySelector('#create .panel');
+            const stageWrap=document.querySelector('#create .stage-wrap');
+            const layer=typeof selected==='function'?selected():null;
+            return {
+              dockDisplay:getComputedStyle(dock).display,
+              photoBeforeGeneral:!!(photoControls.compareDocumentPosition(generalControls)&Node.DOCUMENT_POSITION_FOLLOWING),
+              colorHidden:document.getElementById('layerColorField')?.hidden,
+              duplicateZoomHidden:document.getElementById('zoomField')?.hidden,
+              photoSize:{width:layer?.w,height:layer?.h},
+              stagePosition:getComputedStyle(stageWrap).position,
+              panelMaxHeight:getComputedStyle(panel).maxHeight,
+              panelOverflow:getComputedStyle(panel).overflowY,
+              panelScrollHeight:panel.scrollHeight,
+              panelClientHeight:panel.clientHeight,
+              panelBottomPadding:parseFloat(getComputedStyle(panel).paddingBottom)
+            };
+          });
+          console.log('PHOTO_EDITING_LAYOUT:',JSON.stringify(photoEditingLayout));
+          assert.equal(photoEditingLayout.dockDisplay,'none','Creation dock must step aside while a layer is being edited');
+          assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
+          assert.equal(photoEditingLayout.colorHidden,true,'The unrelated text/shape color control must be hidden for photos');
+          assert.equal(photoEditingLayout.duplicateZoomHidden,true,'The duplicate zoom control must not appear beside the scale slider');
+          assert.ok(Math.max(photoEditingLayout.photoSize.width,photoEditingLayout.photoSize.height)>=400,'New photos should start at a useful size on the 9:16 artboard');
+          assert.equal(photoEditingLayout.stagePosition,'sticky','The photo preview must remain pinned while its controls are scrolled');
+          assert.equal(photoEditingLayout.panelOverflow,'auto','Photo controls must scroll inside the space below the pinned preview');
+          assert.ok(photoEditingLayout.panelScrollHeight>photoEditingLayout.panelClientHeight,'The photo panel must have a real scrollable area');
+          assert.ok(photoEditingLayout.panelBottomPadding>=80,'The final photo controls must clear the fixed bottom navigation');
+          await page.screenshot({path:'artifacts/v62-mobile-photo-editing-clean.png'});
+          const selectedPhotoId=await page.evaluate(()=>selected()?.id);
+          await page.evaluate(() => {
+            const wrap=document.querySelector('#create .stage-wrap');
+            window.scrollTo(0,wrap.getBoundingClientRect().top+window.scrollY);
+          });
+          await page.waitForTimeout(120);
+          await page.locator('#create .panel').evaluate(el=>{el.scrollTop=140});
+          await page.waitForTimeout(100);
+          const stickyPhotoState=await page.evaluate(()=>{
+            const wrap=document.querySelector('#create .stage-wrap').getBoundingClientRect();
+            const panel=document.querySelector('#create .panel');
+            const pr=panel.getBoundingClientRect();
+            return {stageTop:wrap.top,stageBottom:wrap.bottom,panelTop:pr.top,panelScrollTop:panel.scrollTop,panelBottom:pr.bottom};
+          });
+          console.log('STICKY_PHOTO_PREVIEW_STATE:',JSON.stringify(stickyPhotoState));
+          assert.ok(Math.abs(stickyPhotoState.stageTop)<2,'Photo preview must stay at the top while the panel scrolls');
+          assert.ok(stickyPhotoState.panelTop>=stickyPhotoState.stageBottom-2,'Photo controls must remain below, not underneath, the pinned preview');
+          assert.ok(stickyPhotoState.panelScrollTop>0,'Photo controls must support independent scrolling');
+          await page.screenshot({path:'artifacts/v62-mobile-photo-controls-sticky-preview.png'});
+          await page.evaluate(()=>{document.querySelector('#create .panel').scrollTop=0;window.scrollTo(0,0)});
+          await page.waitForTimeout(80);
+          await page.locator('#v63PanelClose').click();
+          await page.waitForFunction(()=>!document.body.classList.contains('v63-context-photo'));
+          const dockAfterClose=await page.locator('#create .creation-dock').evaluate(el=>getComputedStyle(el).display);
+          assert.notEqual(dockAfterClose,'none','Creation dock must return after finishing layer editing');
+          await page.evaluate(id=>window.selectLayer(id),selectedPhotoId);
+          await page.waitForFunction(()=>document.body.classList.contains('v63-context-photo'));
           assert.equal(await page.locator('#stage .layer.selected img.layer-media').count(), 1, 'Imported photo must render in the selected canvas layer');
           // A failed background-removal request must preserve the original photo and must not apply sticker styling.
           await page.route('https://esm.sh/@imgly/background-removal@1.7.0', route => route.fulfill({

@@ -103,8 +103,8 @@
 <div id="selectionControls" class="status">Select a layer on the canvas.</div>
 <div class="field"><label>Opacity <span id="opacityVal">100%</span></label><input id="opacity" type="range" min="0" max="100" value="100" oninput="setProp('opacity',this.value/100)"></div>
 <div class="field"><label>Scale <span id="scaleVal">100%</span></label><input id="scale" type="range" min="20" max="220" value="100" oninput="setScale(this.value/100)"></div>
-<div class="field"><label>Rotation <span id="rotationVal">0°</span></label><input id="rotation" type="range" min="-180" max="180" value="0" oninput="setProp('rotation',+this.value)"></div><div class="field"><label>Zoom <span id="zoomVal">100%</span></label><div class="zoom-controls"><button type="button" class="zoom-btn" onclick="adjustZoom(-0.1)">−</button><input id="zoom" type="range" min="25" max="300" value="100" oninput="setZoom(+this.value)"><button type="button" class="zoom-btn" onclick="adjustZoom(0.1)">+</button></div></div>
-<div class="field">
+<div class="field"><label>Rotation <span id="rotationVal">0°</span></label><input id="rotation" type="range" min="-180" max="180" value="0" oninput="setProp('rotation',+this.value)"></div><div class="field" id="zoomField" hidden><label>Zoom <span id="zoomVal">100%</span></label><div class="zoom-controls"><button type="button" class="zoom-btn" onclick="adjustZoom(-0.1)">−</button><input id="zoom" type="range" min="25" max="300" value="100" oninput="setZoom(+this.value)"><button type="button" class="zoom-btn" onclick="adjustZoom(0.1)">+</button></div></div>
+<div class="field" id="layerColorField">
 <label>Color</label>
 <div class="custom-color color-picker-row">
   <input id="colorHex" class="hex-input" type="text" value="#151515" maxlength="7" inputmode="text" spellcheck="false" aria-label="Hex color">

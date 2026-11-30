@@ -57,7 +57,7 @@ function renderSaved(){$('savedGrid').innerHTML=saved.length?saved.map(card).joi
 window.toggleSave=s=>{if(saved.some(x=>x.id===s.id))saved=saved.filter(x=>x.id!==s.id);else saved=[s,...saved];localStorage.setItem('stickerStudioSaved',JSON.stringify(saved));renderHome();renderSaved();toast(saved.some(x=>x.id===s.id)?'Saved':'Removed')}
 function newId(){return 'l'+Date.now()+Math.random().toString(16).slice(2)}
 function addText(text=''){text=String(text).slice(0,120);commitHistory();let l={id:newId(),type:'text',text,fontFamily:'DM Sans',fontSize:54,textWidth:300,color:'#151515',opacity:1,scale:1,rotation:0,x:CANVAS_W/2,y:CANVAS_H/2,letterSpacing:0,lineHeight:1,textAlign:'center',outline:false,outlineWidth:3,outlineColor:'#ffffff',shadow:false,shadowBlur:8,shadowOffset:4,shadowColor:'#000000',curve:0,highlight:false,highlightPadding:10,highlightRadius:8,highlightColor:'#ffffff',highlightOpacity:.85,visible:true,locked:false};layers.push(l);selectedId=l.id;renderEditor();commitHistory();if(window.openEditorPanel)window.openEditorPanel('text');if(window.v60SetPanel)window.v60SetPanel(true,'text');const field=$('textValue');if(field){field.value=text;const count=$('textCharCount');if(count)count.textContent=field.value.length+' / 120';field.focus({preventScroll:true});field.setSelectionRange(0,field.value.length)} }
-function addImage(src,name='Photo',iw=1000,ih=1000){commitHistory();const max=330,ratio=Math.max(iw,ih)/max,w=Math.max(40,iw/ratio),h=Math.max(40,ih/ratio),assetId=newId();assetStore.set(assetId,src);let l={id:newId(),assetId,type:'image',src,name,opacity:1,scale:1,rotation:0,x:CANVAS_W/2,y:CANVAS_H/2,w,h,fit:'contain',cropRatio:null,cropX:50,cropY:50,stickerOutline:0,stickerOutlineColor:'#ffffff',stickerShadow:0,visible:true,locked:false};layers.push(l);selectedId=l.id;renderEditor();commitHistory()}
+function addImage(src,name='Photo',iw=1000,ih=1000){commitHistory();const max=420,ratio=Math.max(iw,ih)/max,w=Math.max(40,iw/ratio),h=Math.max(40,ih/ratio),assetId=newId();assetStore.set(assetId,src);let l={id:newId(),assetId,type:'image',src,name,opacity:1,scale:1,rotation:0,x:CANVAS_W/2,y:CANVAS_H/2,w,h,fit:'contain',cropRatio:null,cropX:50,cropY:50,stickerOutline:0,stickerOutlineColor:'#ffffff',stickerShadow:0,visible:true,locked:false};layers.push(l);selectedId=l.id;renderEditor();commitHistory()}
 window.addText=addText;
 window.startTextEditing=function(){addText('');};
 
@@ -1083,6 +1083,8 @@ function closeShapeMenu(){
  const presets=document.getElementById('presetControls');
  const photo=document.getElementById('imageControls');
  const shape=document.getElementById('shapeControls');
+ const layerColorField=document.getElementById('layerColorField');
+ const zoomField=document.getElementById('zoomField');
  const menu=document.getElementById('shapeOptionsMenu');
  const panelHead=document.createElement('div');
  panelHead.className='v63-panel-head';
@@ -1098,6 +1100,10 @@ function closeShapeMenu(){
   const count=Array.isArray(layers)?layers.length:0;
   const kind=selectedLayer?.type||'';
   const hasSelection=!!selectedLayer;
+  if(kind==='image'&&photo&&selection)panel.insertBefore(photo,selection);
+  else if(kind!=='image'&&photo&&selection)panel.insertBefore(selection,photo);
+  if(layerColorField)layerColorField.hidden=kind==='image';
+  if(zoomField)zoomField.hidden=true;
   const stageWrap=stage.parentElement;
   const keyboardOpen=document.body.classList.contains('keyboard-open');
   const compactSelectionPreview=mobile()&&!keyboardOpen&&(kind==='shape'||kind==='image');
