@@ -897,6 +897,7 @@ jobs:
           await page.waitForTimeout(120);
           await page.locator('#create .panel').evaluate(el=>{el.scrollTop=140});
           await page.waitForTimeout(100);
+          // The preview remains pinned while the separate photo panel scrolls below it.
           const stickyPhotoState=await page.evaluate(()=>{
             const wrap=document.querySelector('#create .stage-wrap').getBoundingClientRect();
             const panel=document.querySelector('#create .panel');
