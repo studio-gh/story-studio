@@ -3903,6 +3903,7 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     flex:0 1 auto!important;height:100%!important;width:auto!important;
     max-width:100%!important;max-height:100%!important;aspect-ratio:9 / 16!important;
   }
+  /* Keep the live preview visible and give the selected layer's tools the full remaining space. */
   body.v63-context-text #create.view.active .creation-dock,
   body.v63-context-shape #create.view.active .creation-dock,
   body.v63-context-photo #create.view.active .creation-dock{
