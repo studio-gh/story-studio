@@ -3919,8 +3919,8 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
   }
   body:not(.keyboard-open).v63-context-photo #create.view.active .workspace .panel,
   body:not(.keyboard-open).v63-context-shape #create.view.active .workspace .panel{
-    max-height:calc(100dvh - clamp(320px,42svh,430px) - 40px)!important;
-    margin-top:24px!important;
+    max-height:calc(100dvh - clamp(320px,42svh,430px) - 48px)!important;
+    margin-top:32px!important;
     overflow-y:auto!important;
     overscroll-behavior:contain!important;
     padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;
