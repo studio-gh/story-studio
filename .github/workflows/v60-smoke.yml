@@ -908,6 +908,7 @@ jobs:
           console.log('STICKY_PHOTO_PREVIEW_STATE:',JSON.stringify(stickyPhotoState));
           assert.ok(Math.abs(stickyPhotoState.stageTop)<2,'Photo preview must stay at the top while the panel scrolls');
           assert.ok(stickyPhotoState.panelTop>=stickyPhotoState.stageBottom-2,'Photo controls must remain below, not underneath, the pinned preview');
+          assert.ok(stickyPhotoState.panelTop-stickyPhotoState.stageBottom<=40,'Photo controls should stay close to the pinned preview without a large empty gap');
           assert.ok(stickyPhotoState.panelScrollTop>0,'Photo controls must support independent scrolling');
           await page.screenshot({path:'artifacts/v62-mobile-photo-controls-sticky-preview.png'});
           await page.evaluate(()=>{document.querySelector('#create .panel').scrollTop=0;window.scrollTo(0,0)});
