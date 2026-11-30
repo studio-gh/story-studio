@@ -8,6 +8,14 @@ Only after V62 is stable, tested, and explicitly approved for launch should the 
 
 The goal is to make the editor genuinely useful, fast, dependable, and enjoyable in the owner's own creative workflow. The V61 code in the root of `main` remains a stable reference; V62 on `design/v62-editorial-identity` remains the active working line. This direction change does not authorize merging or publishing.
 
+## Current priority update (2026-11-30)
+
+The owner's real-device recording showed that the V62 mobile editing experience was still frustrating. The next work is **experience recovery before new features**. The first focused slice is the mobile photo-editing flow: keep the preview visible, give the tools their own scroll area, remove redundant or irrelevant controls, and keep the creation dock out of the way while a layer is being edited.
+
+That slice is implemented on the existing V62 branch and verified by [GitHub Actions #304](https://github.com/studio-gh/story-studio/actions/runs/46454987076), with visual evidence in [the run artifact](https://github.com/studio-gh/story-studio/actions/runs/46454987076/artifacts/15395167952). It is a measurable improvement, not a declaration that V62 is finished or approved. Physical Android review remains pending.
+
+**Priority order now:** (1) review the updated mobile photo flow on a real phone; (2) continue simplifying the remaining mobile editor panels and verify the desktop flow; (3) only after the editor experience is stable, return to P0.1, the local project library. Issue #10 (multiple named projects) remains open but deferred during this UX recovery.
+
 ## Principles
 
 - **Personal utility over product-market fit:** prioritize features the owner will actually use.
@@ -101,4 +109,4 @@ Latest verified browser run: [GitHub Actions #294](https://github.com/studio-gh/
 
 ## Recommended next implementation
 
-Start P0.1: replace the single global draft as the only working document with a small local project library supporting create/open/rename/duplicate/delete. Before implementing, map the current `stickerStudioDraft`, `stickerStudioSaved`, and image `assetStore` flows so existing work is migrated safely. Then move image blobs to IndexedDB in a separate, testable step.
+Do not start P0.1 yet. First review the updated photo-editing flow on a physical Android device and continue the mobile UX recovery where needed. Then review the remaining mobile panels and desktop editor. Once the editing experience is stable and approved, return to P0.1: replace the single global draft as the only working document with a small local project library supporting create/open/rename/duplicate/delete. Before implementing, map the current `stickerStudioDraft`, `stickerStudioSaved`, and image `assetStore` flows so existing work is migrated safely. Then move image blobs to IndexedDB in a separate, testable step.

@@ -256,3 +256,29 @@ Chromium's simulated keyboard and safe-area CSS are not physical-device proof. P
 - The existing `/v62-preview/` Pages path is not a valid current-branch preview: its `index.html` matches the V62 branch, but its CSS and JS blobs differ. Do not use it as current V62 evidence. No new preview branch or deployment was created.
 
 Chromium keyboard/safe-area simulation is not physical-device proof. PR #6 remains Draft and unmerged. No merge, production deployment, change to `main`, or change to the official URL was performed.
+
+
+## 2026-11-30 — Mobile photo-editing recovery (PR #6)
+
+**Why this changed:** The owner's Android screen recording showed that the selected-photo workflow was fighting the user: the preview disappeared while scrolling, the fixed creation dock covered controls, the photo panel showed a generic color field and a second control for the same scale adjustment, and the photo-specific actions were buried below generic settings.
+
+**Changes on the existing V62 branch:**
+- New photos start at a maximum logical artboard dimension of 420 units (previously 330), preserving aspect ratio.
+- Photo-specific actions now appear before generic layer adjustments.
+- The generic layer color control is hidden for photos, and the duplicate Zoom control is removed from the visible UI while the Scale control remains.
+- The mobile creation dock steps aside while text, shape, or photo layers are selected; it returns after the user finishes editing the layer.
+- During mobile photo/shape editing, the preview stays pinned while the tools scroll independently beneath it.
+- The photo panel keeps a 24px workspace gap, reserves bottom space for the fixed navigation/safe area, and can scroll without covering the preview.
+
+**Verified evidence:** [GitHub Actions #304](https://github.com/studio-gh/story-studio/actions/runs/46454987076) — successful on commit `84c0497d379b7cc5a54e8a9eb0eb900479bb49b5`.
+- PT-BR and EN editor labels verified.
+- Live text editing, circular text, arc text, shapes, mobile keyboard layouts at 460/320/280px, and desktop selected-layer editing passed.
+- Photo panel assertions passed: dock hidden during editing, photo controls ordered first, irrelevant color and duplicate zoom hidden, initial photo layer 336×420 logical units, preview sticky, panel scroll independent, and 24px separation.
+- PNG download produced a valid PNG (75,265 bytes for the mobile composite fixture); circular-text PNG was also valid (74,620 bytes).
+- Real-photo background removal verified at 667×834px, with 132,720 transparent and 388,855 opaque pixels.
+- Recovered real-photo layer retained its layer ID, asset ID, filename, source data, and 667×834px natural dimensions after reload.
+- Real-photo export was 1,108×1,988px; pixel comparison confirmed 573,588 pixels contributed by the photo.
+
+**Visual evidence inspected:** `v62-mobile-photo-editing-clean.png`, `v62-mobile-photo-controls-sticky-preview.png`, `v62-real-photo-cutout.png`, `v62-real-photo-recovery-export-preview.png`, and `v62-desktop-selected-layer.png`. [Open the run's visual evidence artifact](https://github.com/studio-gh/story-studio/actions/runs/46454987076/artifacts/15395167952).
+
+**Limitations:** These are Chromium desktop/mobile viewport tests, not a post-change physical Android or iOS test. The owner's recording was used as the before-state reference; the updated build still needs a real-device review. This does not approve V62 for release.
