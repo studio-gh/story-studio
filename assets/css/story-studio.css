@@ -3917,6 +3917,7 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     background:rgba(255,252,244,.98)!important;
     box-shadow:0 6px 18px rgba(44,44,44,.08)!important;
   }
+  /* Keep a clear boundary between the pinned preview and the independently scrolling tools. */
   body:not(.keyboard-open).v63-context-photo #create.view.active .workspace .panel,
   body:not(.keyboard-open).v63-context-shape #create.view.active .workspace .panel{
     max-height:calc(100dvh - clamp(320px,42svh,430px) - 48px)!important;
