@@ -3956,3 +3956,9 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
   }
 }
 
+
+
+/* V86: avoid the unreliable mobile screen-sampling API in the photo panel. */
+@media(max-width:799px){
+  #create #imageControls .eyedrop-btn{display:none!important}
+}
