@@ -847,11 +847,13 @@ jobs:
           });
           await page.waitForFunction(() => document.querySelectorAll('#stage .layer').length === 3);
           await page.evaluate(() => window.v60SetPanel(true,'photo'));
+          await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Foto selecionada · arraste para mover');
           await page.locator('#languageToggle').click();
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Photo selected · drag to move');
           await page.locator('#languageToggle').click();
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Foto selecionada · arraste para mover');
+          await page.evaluate(()=>{const wrap=document.querySelector('#create .stage-wrap');window.scrollTo(0,window.scrollY+wrap.getBoundingClientRect().top)});
           await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
           const photoControlsState = await page.locator('#imageControls').evaluate(el => ({display:getComputedStyle(el).display,inline:el.style.display,hidden:el.hidden,parent:getComputedStyle(el.closest('.panel-section')).display}));
           console.log('PHOTO_CONTROLS_STATE:', JSON.stringify(photoControlsState));
