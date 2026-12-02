@@ -4042,3 +4042,5 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     display:none!important;
   }
 }
+
+/* V62 QA marker: header-safe mobile preview regression, 2026-12-02. */
