@@ -433,6 +433,8 @@ const dict={
 "Highlight":"Realce",
 "Photo":"Foto",
 "Fit":"Ajustar",
+"More adjustments":"Mais ajustes",
+"Fewer adjustments":"Ocultar ajustes",
 "Adjust crop on canvas":"Ajustar recorte na tela",
 "Crop horizontal":"Recorte horizontal",
 "Crop vertical":"Recorte vertical",
@@ -1095,11 +1097,22 @@ function closeShapeMenu(){
  if(quick)quick.hidden=true;
  if(presets)presets.hidden=true;
  function mobile(){return matchMedia('(max-width:799px)').matches}
+ const resetPhotoAdvanced=()=>{
+  document.body.classList.remove('v87-photo-advanced-open');
+  const button=document.getElementById('photoAdvancedToggle');
+  if(button){button.setAttribute('aria-expanded','false');button.textContent='More adjustments';}
+ };
+ window.togglePhotoAdvanced=function(){
+  const open=document.body.classList.toggle('v87-photo-advanced-open');
+  const button=document.getElementById('photoAdvancedToggle');
+  if(button){button.setAttribute('aria-expanded',String(open));button.textContent=open?'Fewer adjustments':'More adjustments';}
+ };
  function sync(){
   const selectedLayer=typeof selected==='function'?selected():null;
   const count=Array.isArray(layers)?layers.length:0;
   const kind=selectedLayer?.type||'';
   const hasSelection=!!selectedLayer;
+  if(kind!=='image')resetPhotoAdvanced();
   if(kind==='image'&&photo&&selection)panel.insertBefore(photo,selection);
   else if(kind!=='image'&&photo&&selection)panel.insertBefore(selection,photo);
   if(layerColorField)layerColorField.hidden=kind==='image';
@@ -1186,6 +1199,7 @@ function closeShapeMenu(){
   window.addShape=function(){const result=originalAddShape.apply(this,arguments);sync();requestAnimationFrame(()=>{if(typeof window.renderEditor==='function')window.renderEditor()});return result};
  }
  document.getElementById('v63PanelClose').addEventListener('click',()=>{
+  resetPhotoAdvanced();
   if(typeof selectedId!=='undefined')selectedId=null;
   if(typeof renderEditor==='function')renderEditor();
   sync();
