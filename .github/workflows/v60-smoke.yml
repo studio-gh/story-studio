@@ -880,6 +880,7 @@ jobs:
               photoOutlineHexVisible:getComputedStyle(document.getElementById('mediaOutlineHex').closest('.field')).display!=='none',
               stagePosition:getComputedStyle(stageWrap).position,
               panelMaxHeight:getComputedStyle(panel).maxHeight,
+              panelPosition:getComputedStyle(panel).position,
               panelOverflow:getComputedStyle(panel).overflowY,
               panelScrollHeight:panel.scrollHeight,
               panelClientHeight:panel.clientHeight,
@@ -908,6 +909,7 @@ jobs:
           assert.equal(photoEditingLayout.photoEyedropperDisplay,'none','The unreliable screen eyedropper must be hidden in the mobile photo panel');
           assert.equal(photoEditingLayout.photoOutlineHexVisible,false,'Advanced photo styling must start collapsed');
           assert.equal(photoEditingLayout.stagePosition,'sticky','The photo preview must remain pinned while its controls are scrolled');
+          assert.equal(photoEditingLayout.panelPosition,'fixed','Photo controls must stay in a fixed panel below the preview');
           assert.equal(photoEditingLayout.panelOverflow,'auto','Photo controls must scroll inside the space below the pinned preview');
           assert.ok(photoEditingLayout.panelScrollHeight>photoEditingLayout.panelClientHeight,'The photo panel must have a real scrollable area');
           assert.ok(photoEditingLayout.panelBottomPadding>=20 && photoEditingLayout.panelBottomPadding<80,'The photo panel must use compact bottom spacing after global navigation is hidden');
@@ -922,7 +924,8 @@ jobs:
             scale:getComputedStyle(document.getElementById('scale').closest('.field')).display,
             outline:getComputedStyle(document.getElementById('mediaOutlineHex').closest('.field')).display,
             genericSection:getComputedStyle(document.getElementById('selectionPanelSection')).display,
-            expanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded')
+            expanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded'),
+            toggleBackground:getComputedStyle(document.getElementById('photoAdvancedToggle')).backgroundColor
           }));
           assert.equal(advancedPhotoControls.crop,'block','Advanced crop controls must remain accessible');
           assert.equal(advancedPhotoControls.scale,'block','Advanced transform controls must remain accessible');
@@ -930,6 +933,7 @@ jobs:
           assert.equal(advancedPhotoControls.genericSection,'block','Generic transform controls must return inside the advanced section');
           assert.equal((await page.locator('#photoAdvancedToggle').textContent()).trim(),'Ocultar ajustes','The expanded state label must be translated in PT-BR');
           assert.equal(advancedPhotoControls.expanded,'true','Advanced controls must expose their expanded state');
+          assert.equal(advancedPhotoControls.toggleBackground,'rgb(44, 44, 44)','Expanded photo controls must use the dark, high-contrast toggle state');
           await page.screenshot({path:'artifacts/v62-mobile-photo-panel-advanced.png'});
           await page.locator('#photoAdvancedToggle').click();
           await page.waitForFunction(()=>!document.body.classList.contains('v87-photo-advanced-open'));
@@ -1113,7 +1117,8 @@ jobs:
               cropSliderDisplay:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
               scaleControlVisible:document.getElementById('scale').getClientRects().length>0,
               eyedropperDisplay:getComputedStyle(document.querySelector('#imageControls .eyedrop-btn')).display,
-              panelOverflow:getComputedStyle(panel).overflowY
+              panelOverflow:getComputedStyle(panel).overflowY,
+              panelPosition:getComputedStyle(panel).position
             };
           });
           console.log('REAL_PHOTO_EDITING_LAYOUT:',JSON.stringify(realPhotoLayout));
@@ -1127,6 +1132,7 @@ jobs:
           assert.equal(realPhotoLayout.cropSliderDisplay,'none','Real-photo crop sliders must stay collapsed by default');
           assert.equal(realPhotoLayout.scaleControlVisible,false,'Real-photo transform controls must stay collapsed by default');
           assert.equal(realPhotoLayout.eyedropperDisplay,'none','The unreliable mobile eyedropper must not appear in the real-photo panel');
+          assert.equal(realPhotoLayout.panelPosition,'fixed','Real-photo tools must remain pinned below the preview');
           assert.equal(realPhotoLayout.panelOverflow,'auto','Real-photo tools must scroll independently below the preview');
           await page.evaluate(()=>{document.getElementById('toast')?.classList.remove('show');window.scrollTo(0,0)});
           await page.screenshot({path:'artifacts/v62-mobile-real-photo-editing.png'});
