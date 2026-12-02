@@ -865,6 +865,11 @@ jobs:
             const layer=typeof selected==='function'?selected():null;
             return {
               dockDisplay:getComputedStyle(dock).display,
+              bottomNavDisplay:getComputedStyle(document.querySelector('.bottom')).display,
+              advancedToggleDisplay:getComputedStyle(document.getElementById('photoAdvancedToggle')).display,
+              advancedExpanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded'),
+              cropSliderDisplay:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
+              scaleControlDisplay:getComputedStyle(document.getElementById('scale').closest('.field')).display,
               photoBeforeGeneral:!!(photoControls.compareDocumentPosition(generalControls)&Node.DOCUMENT_POSITION_FOLLOWING),
               colorHidden:document.getElementById('layerColorField')?.hidden,
               duplicateZoomHidden:document.getElementById('zoomField')?.hidden,
@@ -882,6 +887,11 @@ jobs:
           });
           console.log('PHOTO_EDITING_LAYOUT:',JSON.stringify(photoEditingLayout));
           assert.equal(photoEditingLayout.dockDisplay,'none','Creation dock must step aside while a layer is being edited');
+          assert.equal(photoEditingLayout.bottomNavDisplay,'none','Global navigation must step aside while a layer is being edited');
+          assert.equal(photoEditingLayout.advancedToggleDisplay,'block','The photo advanced-controls toggle must be visible');
+          assert.equal(photoEditingLayout.advancedExpanded,'false','Advanced photo controls must start collapsed');
+          assert.equal(photoEditingLayout.cropSliderDisplay,'none','Detailed crop sliders must stay out of the initial photo panel');
+          assert.equal(photoEditingLayout.scaleControlDisplay,'none','Generic transform controls must stay out of the initial photo panel');
           assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
           assert.equal(photoEditingLayout.colorHidden,true,'The unrelated text/shape color control must be hidden for photos');
           assert.equal(photoEditingLayout.duplicateZoomHidden,true,'The duplicate zoom control must not appear beside the scale slider');
@@ -889,14 +899,30 @@ jobs:
           assert.ok(photoEditingLayout.photoCanvasFit.height<=.72,'A portrait photo must remain within 72% of the story canvas height');
           assert.ok(Math.abs(photoEditingLayout.photoSize.width/photoEditingLayout.photoSize.height-.8)<.001,'New photos must preserve their source aspect ratio');
           assert.equal(photoEditingLayout.photoEyedropperDisplay,'none','The unreliable screen eyedropper must be hidden in the mobile photo panel');
-          assert.equal(photoEditingLayout.photoOutlineHexVisible,true,'Manual photo-outline color entry must remain available');
+          assert.equal(photoEditingLayout.photoOutlineHexVisible,false,'Advanced photo styling must start collapsed');
           assert.equal(photoEditingLayout.stagePosition,'sticky','The photo preview must remain pinned while its controls are scrolled');
           assert.equal(photoEditingLayout.panelOverflow,'auto','Photo controls must scroll inside the space below the pinned preview');
           assert.ok(photoEditingLayout.panelScrollHeight>photoEditingLayout.panelClientHeight,'The photo panel must have a real scrollable area');
-          assert.ok(photoEditingLayout.panelBottomPadding>=80,'The final photo controls must clear the fixed bottom navigation');
+          assert.ok(photoEditingLayout.panelBottomPadding>=20 && photoEditingLayout.panelBottomPadding<80,'The photo panel must use compact bottom spacing after global navigation is hidden');
           await page.locator('#create .panel').evaluate(el=>{el.scrollTop=0});
           await page.evaluate(()=>{document.getElementById('toast')?.classList.remove('show');window.scrollTo(0,0)});
           await page.screenshot({path:'artifacts/v62-mobile-photo-editing-clean.png'});
+          await page.screenshot({path:'artifacts/v62-mobile-photo-panel-compact.png'});
+          await page.locator('#photoAdvancedToggle').click();
+          await page.waitForFunction(()=>document.body.classList.contains('v87-photo-advanced-open'));
+          const advancedPhotoControls=await page.evaluate(()=>({
+            crop:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
+            scale:getComputedStyle(document.getElementById('scale').closest('.field')).display,
+            outline:getComputedStyle(document.getElementById('mediaOutlineHex')).display,
+            expanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded')
+          }));
+          assert.equal(advancedPhotoControls.crop,'block','Advanced crop controls must remain accessible');
+          assert.equal(advancedPhotoControls.scale,'block','Advanced transform controls must remain accessible');
+          assert.notEqual(advancedPhotoControls.outline,'none','Manual photo-outline color must be available when advanced controls are expanded');
+          assert.equal(advancedPhotoControls.expanded,'true','Advanced controls must expose their expanded state');
+          await page.screenshot({path:'artifacts/v62-mobile-photo-panel-advanced.png'});
+          await page.locator('#photoAdvancedToggle').click();
+          await page.waitForFunction(()=>!document.body.classList.contains('v87-photo-advanced-open'));
           const selectedPhotoId=await page.evaluate(()=>selected()?.id);
           await page.evaluate(() => {
             const wrap=document.querySelector('#create .stage-wrap');
@@ -923,7 +949,11 @@ jobs:
           await page.locator('#v63PanelClose').click();
           await page.waitForFunction(()=>!document.body.classList.contains('v63-context-photo'));
           const dockAfterClose=await page.locator('#create .creation-dock').evaluate(el=>getComputedStyle(el).display);
+          const navAfterClose=await page.locator('.bottom').evaluate(el=>getComputedStyle(el).display);
+          const advancedReset=await page.locator('#photoAdvancedToggle').getAttribute('aria-expanded');
           assert.notEqual(dockAfterClose,'none','Creation dock must return after finishing layer editing');
+          assert.notEqual(navAfterClose,'none','Global navigation must return after finishing layer editing');
+          assert.equal(advancedReset,'false','Photo advanced controls must reset when the editing panel is closed');
           await page.evaluate(id=>window.selectLayer(id),selectedPhotoId);
           await page.waitForFunction(()=>document.body.classList.contains('v63-context-photo'));
           assert.equal(await page.locator('#stage .layer.selected img.layer-media').count(), 1, 'Imported photo must render in the selected canvas layer');
@@ -1068,6 +1098,10 @@ jobs:
               canvasFit:{width:photo?.w/CANVAS_W,height:photo?.h/CANVAS_H},
               stagePosition:getComputedStyle(document.querySelector('#create .stage-wrap')).position,
               dockDisplay:getComputedStyle(document.querySelector('#create .creation-dock')).display,
+              bottomNavDisplay:getComputedStyle(document.querySelector('.bottom')).display,
+              advancedExpanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded'),
+              cropSliderDisplay:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
+              scaleControlDisplay:getComputedStyle(document.getElementById('scale').closest('.field')).display,
               eyedropperDisplay:getComputedStyle(document.querySelector('#imageControls .eyedrop-btn')).display,
               panelOverflow:getComputedStyle(panel).overflowY
             };
@@ -1078,10 +1112,19 @@ jobs:
           assert.ok(realPhotoLayout.canvasFit.height<=.72,'The real portrait photo must remain within the story canvas height limit');
           assert.equal(realPhotoLayout.stagePosition,'sticky','The real-photo preview must remain pinned while editing');
           assert.equal(realPhotoLayout.dockDisplay,'none','The creation dock must stay out of the way during real-photo editing');
+          assert.equal(realPhotoLayout.bottomNavDisplay,'none','Global navigation must stay hidden during real-photo editing');
+          assert.equal(realPhotoLayout.advancedExpanded,'false','Real-photo advanced controls must start collapsed');
+          assert.equal(realPhotoLayout.cropSliderDisplay,'none','Real-photo crop sliders must stay collapsed by default');
+          assert.equal(realPhotoLayout.scaleControlDisplay,'none','Real-photo transform controls must stay collapsed by default');
           assert.equal(realPhotoLayout.eyedropperDisplay,'none','The unreliable mobile eyedropper must not appear in the real-photo panel');
           assert.equal(realPhotoLayout.panelOverflow,'auto','Real-photo tools must scroll independently below the preview');
           await page.evaluate(()=>{document.getElementById('toast')?.classList.remove('show');window.scrollTo(0,0)});
           await page.screenshot({path:'artifacts/v62-mobile-real-photo-editing.png'});
+          await page.locator('#photoAdvancedToggle').click();
+          await page.waitForFunction(()=>document.body.classList.contains('v87-photo-advanced-open'));
+          await page.screenshot({path:'artifacts/v62-mobile-real-photo-advanced-controls.png'});
+          await page.locator('#photoAdvancedToggle').click();
+          await page.waitForFunction(()=>!document.body.classList.contains('v87-photo-advanced-open'));
           const removal = await page.evaluate(async () => {
             const photo = layers.find(layer => layer.type === 'image');
             if (!photo) throw new Error('Real photo layer was not imported');
