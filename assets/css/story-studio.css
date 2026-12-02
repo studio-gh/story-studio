@@ -3962,3 +3962,46 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 @media(max-width:799px){
   #create #imageControls .eyedrop-btn{display:none!important}
 }
+
+
+/* V87: keep selected-layer editing focused on mobile.
+   The editor's own Concluir action replaces the global navigation while a layer is active. */
+@media(max-width:799px){
+  body.v63-context-text .bottom,
+  body.v63-context-shape .bottom,
+  body.v63-context-photo .bottom{
+    display:none!important;
+  }
+  body.v63-context-text #create.view.active,
+  body.v63-context-shape #create.view.active,
+  body.v63-context-photo #create.view.active{
+    padding-bottom:calc(12px + env(safe-area-inset-bottom))!important;
+  }
+  body:not(.keyboard-open).v63-context-photo #create.view.active .workspace .panel,
+  body:not(.keyboard-open).v63-context-shape #create.view.active .workspace .panel{
+    max-height:calc(100dvh - clamp(320px,42svh,430px) - 16px)!important;
+    padding-bottom:calc(24px + env(safe-area-inset-bottom))!important;
+    scroll-padding-bottom:calc(24px + env(safe-area-inset-bottom))!important;
+  }
+  body.v63-context-photo:not(.v87-photo-advanced-open) #create #imageControls .v87-advanced-control,
+  body.v63-context-photo:not(.v87-photo-advanced-open) #create #selectionPanelSection > .field{
+    display:none!important;
+  }
+  body.v63-context-photo.v87-photo-advanced-open #create #imageControls .v87-advanced-control,
+  body.v63-context-photo.v87-photo-advanced-open #create #selectionPanelSection > .field{
+    display:block!important;
+  }
+  body.v63-context-photo #create #imageControls .v87-photo-advanced-toggle{
+    display:block!important;
+    width:100%!important;
+    min-height:44px!important;
+    margin-top:10px!important;
+    background:transparent!important;
+    border-style:dashed!important;
+  }
+  body.v63-context-photo.v87-photo-advanced-open #create #imageControls .v87-photo-advanced-toggle{
+    background:#2c2c2c!important;
+    color:#fffcf4!important;
+    border-color:#2c2c2c!important;
+  }
+}
