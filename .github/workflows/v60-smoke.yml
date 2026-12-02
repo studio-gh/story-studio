@@ -870,7 +870,7 @@ jobs:
               advancedExpanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded'),
               genericSectionDisplay:getComputedStyle(document.getElementById('selectionPanelSection')).display,
               cropSliderDisplay:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
-              scaleControlDisplay:getComputedStyle(document.getElementById('scale').closest('.field')).display,
+              scaleControlVisible:document.getElementById('scale').getClientRects().length>0,
               photoBeforeGeneral:!!(photoControls.compareDocumentPosition(generalControls)&Node.DOCUMENT_POSITION_FOLLOWING),
               colorHidden:document.getElementById('layerColorField')?.hidden,
               duplicateZoomHidden:document.getElementById('zoomField')?.hidden,
@@ -898,7 +898,7 @@ jobs:
           await page.locator('#languageToggle').click();
           await page.waitForFunction(()=>document.getElementById('photoAdvancedToggle')?.textContent.trim()==='Mais ajustes');
           assert.equal(photoEditingLayout.cropSliderDisplay,'none','Detailed crop sliders must stay out of the initial photo panel');
-          assert.equal(photoEditingLayout.scaleControlDisplay,'none','Generic transform controls must stay out of the initial photo panel');
+          assert.equal(photoEditingLayout.scaleControlVisible,false,'Generic transform controls must stay out of the initial photo panel');
           assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
           assert.equal(photoEditingLayout.colorHidden,true,'The unrelated text/shape color control must be hidden for photos');
           assert.equal(photoEditingLayout.duplicateZoomHidden,true,'The duplicate zoom control must not appear beside the scale slider');
@@ -1111,7 +1111,7 @@ jobs:
               bottomNavDisplay:getComputedStyle(document.querySelector('.bottom')).display,
               advancedExpanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded'),
               cropSliderDisplay:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
-              scaleControlDisplay:getComputedStyle(document.getElementById('scale').closest('.field')).display,
+              scaleControlVisible:document.getElementById('scale').getClientRects().length>0,
               eyedropperDisplay:getComputedStyle(document.querySelector('#imageControls .eyedrop-btn')).display,
               panelOverflow:getComputedStyle(panel).overflowY
             };
@@ -1125,7 +1125,7 @@ jobs:
           assert.equal(realPhotoLayout.bottomNavDisplay,'none','Global navigation must stay hidden during real-photo editing');
           assert.equal(realPhotoLayout.advancedExpanded,'false','Real-photo advanced controls must start collapsed');
           assert.equal(realPhotoLayout.cropSliderDisplay,'none','Real-photo crop sliders must stay collapsed by default');
-          assert.equal(realPhotoLayout.scaleControlDisplay,'none','Real-photo transform controls must stay collapsed by default');
+          assert.equal(realPhotoLayout.scaleControlVisible,false,'Real-photo transform controls must stay collapsed by default');
           assert.equal(realPhotoLayout.eyedropperDisplay,'none','The unreliable mobile eyedropper must not appear in the real-photo panel');
           assert.equal(realPhotoLayout.panelOverflow,'auto','Real-photo tools must scroll independently below the preview');
           await page.evaluate(()=>{document.getElementById('toast')?.classList.remove('show');window.scrollTo(0,0)});
