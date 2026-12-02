@@ -131,12 +131,13 @@
 <button class="tool" onclick="applyCrop('16:9')">Crop 16:9</button>
 </div>
 <button class="tool" id="cropModeBtn" onclick="toggleCropMode()">Adjust crop on canvas</button><div class="crop-label" id="cropModeHint">Choose a crop ratio, then tap Adjust crop on canvas and drag the photo inside its frame.</div>
-<div class="field"><label>Crop horizontal <span id="cropXVal">50</span>%</label><input id="cropX" type="range" min="0" max="100" value="50" oninput="setCropPosition('x',+this.value)"></div>
-<div class="field"><label>Crop vertical <span id="cropYVal">50</span>%</label><input id="cropY" type="range" min="0" max="100" value="50" oninput="setCropPosition('y',+this.value)"></div>
-<div class="crop-label">Choose a crop ratio, then move the image inside the frame.</div>
-<div class="field"><label>Photo outline <span id="mediaOutlineVal">0</span></label><input id="mediaOutline" type="range" min="0" max="20" value="0" oninput="setImageProp('stickerOutline',+this.value)"></div>
-<div class="field"><label>Outline color</label><div class="custom-color"><input id="mediaOutlineHex" class="hex-input" type="text" value="#FFFFFF" maxlength="7" inputmode="text" spellcheck="false" aria-label="Photo outline hex code" onchange="setColorControl('mediaOutlineColor',this.value)" onkeydown="if(event.key==='Enter')this.blur()"><input id="mediaOutlineColor" class="native-color" type="color" value="#ffffff" tabindex="-1"><button class="eyedrop-btn" onclick="pickScreenColor('mediaOutlineColor')">Eyedropper</button></div></div>
-<div class="field"><label>Photo shadow <span id="mediaShadowVal">0</span></label><input id="mediaShadow" type="range" min="0" max="30" value="0" oninput="setImageProp('stickerShadow',+this.value)"></div>
+<button class="tool v87-photo-advanced-toggle" id="photoAdvancedToggle" type="button" aria-expanded="false" onclick="togglePhotoAdvanced()">More adjustments</button>
+<div class="field v87-advanced-control"><label>Crop horizontal <span id="cropXVal">50</span>%</label><input id="cropX" type="range" min="0" max="100" value="50" oninput="setCropPosition('x',+this.value)"></div>
+<div class="field v87-advanced-control"><label>Crop vertical <span id="cropYVal">50</span>%</label><input id="cropY" type="range" min="0" max="100" value="50" oninput="setCropPosition('y',+this.value)"></div>
+<div class="crop-label v87-advanced-control">Choose a crop ratio, then move the image inside the frame.</div>
+<div class="field v87-advanced-control"><label>Photo outline <span id="mediaOutlineVal">0</span></label><input id="mediaOutline" type="range" min="0" max="20" value="0" oninput="setImageProp('stickerOutline',+this.value)"></div>
+<div class="field v87-advanced-control"><label>Outline color</label><div class="custom-color"><input id="mediaOutlineHex" class="hex-input" type="text" value="#FFFFFF" maxlength="7" inputmode="text" spellcheck="false" aria-label="Photo outline hex code" onchange="setColorControl('mediaOutlineColor',this.value)" onkeydown="if(event.key==='Enter')this.blur()"><input id="mediaOutlineColor" class="native-color" type="color" value="#ffffff" tabindex="-1"><button class="eyedrop-btn" onclick="pickScreenColor('mediaOutlineColor')">Eyedropper</button></div></div>
+<div class="field v87-advanced-control"><label>Photo shadow <span id="mediaShadowVal">0</span></label><input id="mediaShadow" type="range" min="0" max="30" value="0" oninput="setImageProp('stickerShadow',+this.value)"></div>
 </div>
 
 <div class="panel-section" id="textControls">
