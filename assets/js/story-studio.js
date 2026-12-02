@@ -1107,6 +1107,7 @@ function closeShapeMenu(){
   const button=document.getElementById('photoAdvancedToggle');
   if(button){button.setAttribute('aria-expanded',String(open));button.textContent=open?'Fewer adjustments':'More adjustments';}
  };
+ let lastCompactLayerId=null;
  function sync(){
   const selectedLayer=typeof selected==='function'?selected():null;
   const count=Array.isArray(layers)?layers.length:0;
@@ -1120,6 +1121,15 @@ function closeShapeMenu(){
   const stageWrap=stage.parentElement;
   const keyboardOpen=document.body.classList.contains('keyboard-open');
   const compactSelectionPreview=mobile()&&!keyboardOpen&&(kind==='shape'||kind==='image');
+  if(compactSelectionPreview&&selectedLayer?.id&&selectedLayer.id!==lastCompactLayerId){
+    lastCompactLayerId=selectedLayer.id;
+    requestAnimationFrame(()=>{
+      const top=stageWrap.getBoundingClientRect().top;
+      if(Math.abs(top)>2)window.scrollTo(0,window.scrollY+top);
+    });
+  }else if(!compactSelectionPreview){
+    lastCompactLayerId=null;
+  }
   if(compactSelectionPreview){
     stageWrap.dataset.v63StickyPreview='true';
     stageWrap.style.setProperty('position','sticky','important');
@@ -1203,6 +1213,7 @@ function closeShapeMenu(){
   if(typeof selectedId!=='undefined')selectedId=null;
   if(typeof renderEditor==='function')renderEditor();
   sync();
+  if(!document.body.classList.contains('keyboard-open'))requestAnimationFrame(()=>window.scrollTo(0,0));
  });
  function openShapes(){
   if(!menu)return;
