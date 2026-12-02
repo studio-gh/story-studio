@@ -868,6 +868,7 @@ jobs:
               bottomNavDisplay:getComputedStyle(document.querySelector('.bottom')).display,
               advancedToggleDisplay:getComputedStyle(document.getElementById('photoAdvancedToggle')).display,
               advancedExpanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded'),
+              genericSectionDisplay:getComputedStyle(document.getElementById('selectionPanelSection')).display,
               cropSliderDisplay:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
               scaleControlDisplay:getComputedStyle(document.getElementById('scale').closest('.field')).display,
               photoBeforeGeneral:!!(photoControls.compareDocumentPosition(generalControls)&Node.DOCUMENT_POSITION_FOLLOWING),
@@ -876,7 +877,7 @@ jobs:
               photoSize:{width:layer?.w,height:layer?.h},
               photoCanvasFit:{width:layer?.w/CANVAS_W,height:layer?.h/CANVAS_H},
               photoEyedropperDisplay:getComputedStyle(photoControls.querySelector('.eyedrop-btn')).display,
-              photoOutlineHexVisible:getComputedStyle(document.getElementById('mediaOutlineHex')).display!=='none',
+              photoOutlineHexVisible:getComputedStyle(document.getElementById('mediaOutlineHex').closest('.field')).display!=='none',
               stagePosition:getComputedStyle(stageWrap).position,
               panelMaxHeight:getComputedStyle(panel).maxHeight,
               panelOverflow:getComputedStyle(panel).overflowY,
@@ -890,6 +891,12 @@ jobs:
           assert.equal(photoEditingLayout.bottomNavDisplay,'none','Global navigation must step aside while a layer is being edited');
           assert.equal(photoEditingLayout.advancedToggleDisplay,'block','The photo advanced-controls toggle must be visible');
           assert.equal(photoEditingLayout.advancedExpanded,'false','Advanced photo controls must start collapsed');
+          assert.equal(photoEditingLayout.genericSectionDisplay,'none','Generic element controls must not leave an empty section in the compact photo panel');
+          assert.equal((await page.locator('#photoAdvancedToggle').textContent()).trim(),'Mais ajustes','The advanced-controls label must be translated in PT-BR');
+          await page.locator('#languageToggle').click();
+          await page.waitForFunction(()=>document.getElementById('photoAdvancedToggle')?.textContent.trim()==='More adjustments');
+          await page.locator('#languageToggle').click();
+          await page.waitForFunction(()=>document.getElementById('photoAdvancedToggle')?.textContent.trim()==='Mais ajustes');
           assert.equal(photoEditingLayout.cropSliderDisplay,'none','Detailed crop sliders must stay out of the initial photo panel');
           assert.equal(photoEditingLayout.scaleControlDisplay,'none','Generic transform controls must stay out of the initial photo panel');
           assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
@@ -913,12 +920,15 @@ jobs:
           const advancedPhotoControls=await page.evaluate(()=>({
             crop:getComputedStyle(document.getElementById('cropX').closest('.field')).display,
             scale:getComputedStyle(document.getElementById('scale').closest('.field')).display,
-            outline:getComputedStyle(document.getElementById('mediaOutlineHex')).display,
+            outline:getComputedStyle(document.getElementById('mediaOutlineHex').closest('.field')).display,
+            genericSection:getComputedStyle(document.getElementById('selectionPanelSection')).display,
             expanded:document.getElementById('photoAdvancedToggle')?.getAttribute('aria-expanded')
           }));
           assert.equal(advancedPhotoControls.crop,'block','Advanced crop controls must remain accessible');
           assert.equal(advancedPhotoControls.scale,'block','Advanced transform controls must remain accessible');
           assert.notEqual(advancedPhotoControls.outline,'none','Manual photo-outline color must be available when advanced controls are expanded');
+          assert.equal(advancedPhotoControls.genericSection,'block','Generic transform controls must return inside the advanced section');
+          assert.equal((await page.locator('#photoAdvancedToggle').textContent()).trim(),'Ocultar ajustes','The expanded state label must be translated in PT-BR');
           assert.equal(advancedPhotoControls.expanded,'true','Advanced controls must expose their expanded state');
           await page.screenshot({path:'artifacts/v62-mobile-photo-panel-advanced.png'});
           await page.locator('#photoAdvancedToggle').click();
