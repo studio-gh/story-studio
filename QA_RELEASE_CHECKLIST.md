@@ -304,3 +304,16 @@ Chromium keyboard/safe-area simulation is not physical-device proof. PR #6 remai
 **Visual evidence inspected:** `v62-mobile-real-photo-editing.png`, `v62-mobile-photo-editing-clean.png`, `v62-mobile-photo-controls-sticky-preview.png`, `v62-real-photo-cutout.png`, `v62-real-photo-recovery-export-preview.png`, and `v62-desktop-selected-layer.png`. [Open the full visual evidence artifact](https://github.com/studio-gh/story-studio/actions/runs/46457084609/artifacts/15396557432).
 
 **Limitations:** This is Chromium mobile/desktop emulation, not a post-change physical Android or iOS test. The owner's recording is the before-state reference; the updated photo flow still needs a real-device review. This does not approve V62 for release.
+
+
+## 2026-12-02 — Mobile photo preview overlap: correction awaiting verification
+
+**Failure evidence:** [GitHub Actions #328](https://github.com/studio-gh/story-studio/actions/runs/46919763919) failed in the mobile browser regression at the language-toggle interaction during photo editing. The job log reports that .stage-wrap (fixed at top: 0 with a higher stacking order) intercepted pointer events intended for #languageToggle. This is an actual interaction failure. The real-photo background-removal and autosaved-photo recovery steps were skipped because the earlier browser step stopped.
+
+**Correction committed on the existing PR #6 branch:**
+- Commit 8e89edcaca92f4f183dd3f046f641268b4c181ff calculates the preview offset from the visible global header and editor action row, then places the fixed photo/shape panel below the preview.
+- On viewports at or below 600px high, the global header and editor action row step aside during photo/shape editing; the preview uses a 220px minimum height and the controls retain their own scroll area.
+- Regression assertions now check that the preview does not cover the header/actions, the panel does not overlap the preview, and a 390×460 photo-editing screenshot stays inside the viewport.
+- Follow-up commit 3d8e9ee532e95eaa0f1af49897a357f20faa7f5e records the QA checkpoint.
+
+**Verification status: NOT PASSED / PENDING.** No new GitHub Actions run is associated with the updated branch head. The last completed run is still #328, which failed on the older 95192df81931a2c1be2d5c686d3e4384b1eecec commit. The new layout correction has not been validated by CI, and no physical Android or iOS review has occurred. Do not mark V62 stable or approved for release on this evidence.

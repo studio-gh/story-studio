@@ -112,3 +112,16 @@ Latest verified browser run: [GitHub Actions #294](https://github.com/studio-gh/
 ## Recommended next implementation
 
 Do not start P0.1 yet. First review the updated photo-editing flow on a physical Android device and continue the mobile UX recovery where needed. Then review the remaining mobile panels and desktop editor. Once the editing experience is stable and approved, return to P0.1: replace the single global draft as the only working document with a small local project library supporting create/open/rename/duplicate/delete. Before implementing, map the current `stickerStudioDraft`, `stickerStudioSaved`, and image `assetStore` flows so existing work is migrated safely. Then move image blobs to IndexedDB in a separate, testable step.
+
+
+## 2026-12-02 — Mobile photo preview overlap found
+
+The latest completed browser run, [Actions #328](https://github.com/studio-gh/story-studio/actions/runs/46919763919), failed during mobile photo editing. Its log shows the fixed preview at the very top of the screen intercepting pointer events intended for the language control. This is a real layout/accessibility problem, not a successful test or a harmless setup issue. The later real-photo background-removal and recovery steps were skipped after the failure.
+
+A correction is committed on the existing V62 branch:
+- Position the fixed preview below the visible global header and editor action row instead of at the top of the screen.
+- Position the photo/shape controls below the measured preview, avoiding overlap.
+- On short mobile screens (600px height or less), temporarily hide the global header and editor action row while editing a photo or shape, use a smaller 220px preview, and preserve the independently scrollable controls.
+- Add regression checks for header access, preview/panel separation, and a 390×460 compact photo-editing capture.
+
+**Verification is pending.** The current branch head is 3d8e9ee532e95eaa0f1af49897a357f20faa7f5e. The GitHub connector did not produce a new Actions run for the connector-created commits; the latest completed run remains #328 on the earlier commit 95192df81931a2c1be2d5c686d3e4384b1eecec. Do not treat this correction as CI-passed. Physical Android and iOS checks remain pending. P0.1 project-library work and Gumroad planning remain deferred until the editor experience is stable.
