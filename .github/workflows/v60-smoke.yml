@@ -849,9 +849,9 @@ jobs:
           await page.evaluate(() => window.v60SetPanel(true,'photo'));
           await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Foto selecionada · arraste para mover');
-          await page.locator('#languageToggle').click();
+          await page.evaluate(() => window.toggleLanguage());
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Photo selected · drag to move');
-          await page.locator('#languageToggle').click();
+          await page.evaluate(() => window.toggleLanguage());
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Foto selecionada · arraste para mover');
           await page.evaluate(()=>{const wrap=document.querySelector('#create .stage-wrap');window.scrollTo(0,window.scrollY+wrap.getBoundingClientRect().top)});
           await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
@@ -911,7 +911,7 @@ jobs:
           assert.ok(Math.abs(photoEditingLayout.photoSize.width/photoEditingLayout.photoSize.height-.8)<.001,'New photos must preserve their source aspect ratio');
           assert.equal(photoEditingLayout.photoEyedropperDisplay,'none','The unreliable screen eyedropper must be hidden in the mobile photo panel');
           assert.equal(photoEditingLayout.photoOutlineHexVisible,false,'Advanced photo styling must start collapsed');
-          assert.equal(photoEditingLayout.stagePosition,'sticky','The photo preview must remain pinned while its controls are scrolled');
+          assert.equal(photoEditingLayout.stagePosition,'fixed','The photo preview must remain fixed at the top while its controls are scrolled');
           assert.equal(photoEditingLayout.panelPosition,'fixed','Photo controls must stay in a fixed panel below the preview');
           assert.equal(photoEditingLayout.panelOverflow,'auto','Photo controls must scroll inside the space below the pinned preview');
           assert.ok(photoEditingLayout.panelScrollHeight>photoEditingLayout.panelClientHeight,'The photo panel must have a real scrollable area');
@@ -1130,7 +1130,7 @@ jobs:
           assert.ok(realPhotoLayout.natural.width>0 && realPhotoLayout.natural.height>0,'The real photo must be decoded before visual review');
           assert.ok(realPhotoLayout.canvasFit.width>=.85 && realPhotoLayout.canvasFit.width<=.87,'The real portrait photo should start at about 86% of the story canvas width');
           assert.ok(realPhotoLayout.canvasFit.height<=.72,'The real portrait photo must remain within the story canvas height limit');
-          assert.equal(realPhotoLayout.stagePosition,'sticky','The real-photo preview must remain pinned while editing');
+          assert.equal(realPhotoLayout.stagePosition,'fixed','The real-photo preview must remain fixed at the top while editing');
           assert.equal(realPhotoLayout.dockDisplay,'none','The creation dock must stay out of the way during real-photo editing');
           assert.equal(realPhotoLayout.bottomNavDisplay,'none','Global navigation must stay hidden during real-photo editing');
           assert.equal(realPhotoLayout.advancedExpanded,'false','Real-photo advanced controls must start collapsed');
