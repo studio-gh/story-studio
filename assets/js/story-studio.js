@@ -1097,6 +1097,24 @@ function closeShapeMenu(){
  if(quick)quick.hidden=true;
  if(presets)presets.hidden=true;
  function mobile(){return matchMedia('(max-width:799px)').matches}
+ const stageWrap=stage.parentElement;
+ function updateFixedPreviewGeometry(){
+  if(stageWrap.dataset.v63FixedPreview!=='true')return;
+  const header=document.querySelector('.app > header');
+  const editorHead=document.querySelector('#create .editor-head');
+  const headerBottom=header?.getBoundingClientRect().bottom||0;
+  const editorHeadBottom=editorHead?.getBoundingClientRect().bottom||0;
+  const viewportHeight=window.visualViewport?.height||window.innerHeight;
+  const shortViewport=viewportHeight<=600;
+  const top=Math.max(0,headerBottom,editorHeadBottom)+8;
+  const previewHeight=Math.max(shortViewport?220:320,Math.min(shortViewport?300:430,Math.round(viewportHeight*.42)));
+  stageWrap.style.setProperty('top',`${Math.round(top)}px`,'important');
+  stageWrap.style.setProperty('height',`${previewHeight}px`,'important');
+  stageWrap.style.setProperty('min-height',`${previewHeight}px`,'important');
+  stageWrap.style.setProperty('max-height',`${previewHeight}px`,'important');
+  body.style.setProperty('--v63-preview-top',`${Math.round(top)}px`);
+  body.style.setProperty('--v63-preview-height',`${previewHeight}px`);
+ }
  const resetPhotoAdvanced=()=>{
   document.body.classList.remove('v87-photo-advanced-open');
   const button=document.getElementById('photoAdvancedToggle');
@@ -1117,13 +1135,12 @@ function closeShapeMenu(){
   else if(kind!=='image'&&photo&&selection)panel.insertBefore(selection,photo);
   if(layerColorField)layerColorField.hidden=kind==='image';
   if(zoomField)zoomField.hidden=true;
-  const stageWrap=stage.parentElement;
   const keyboardOpen=document.body.classList.contains('keyboard-open');
   const compactSelectionPreview=mobile()&&!keyboardOpen&&(kind==='shape'||kind==='image');
   if(compactSelectionPreview){
     stageWrap.dataset.v63FixedPreview='true';
     stageWrap.style.setProperty('position','fixed','important');
-    stageWrap.style.setProperty('top','0px','important');
+    stageWrap.style.setProperty('top','8px','important');
     stageWrap.style.setProperty('left','50%','important');
     stageWrap.style.setProperty('right','auto','important');
     stageWrap.style.setProperty('width','min(calc(100vw - 22px),560px)','important');
@@ -1150,6 +1167,8 @@ function closeShapeMenu(){
     stage.style.setProperty('aspect-ratio','9 / 16','important');
   }else if(stageWrap.dataset.v63FixedPreview==='true'){
     ['position','top','left','right','width','transform','z-index'].forEach(prop=>stageWrap.style.removeProperty(prop));
+    body.style.removeProperty('--v63-preview-top');
+    body.style.removeProperty('--v63-preview-height');
     delete stageWrap.dataset.v63FixedPreview;
   }
   if(!compactSelectionPreview&&stageWrap.dataset.v63ShapePreview==='true'&&!keyboardOpen){
@@ -1161,6 +1180,7 @@ function closeShapeMenu(){
   document.body.classList.toggle('v63-context-text',kind==='text');
   document.body.classList.toggle('v63-context-shape',kind==='shape');
   document.body.classList.toggle('v63-context-photo',kind==='image');
+  if(compactSelectionPreview)requestAnimationFrame(updateFixedPreviewGeometry);
   const showLayers=count>0;
    const requestedMode=window.__v63RequestedPanelMode||'';
    const creationMode=mobile()&&count===0&&['text','photo','shape'].includes(requestedMode);
@@ -1226,6 +1246,10 @@ function closeShapeMenu(){
  });
  const originalDelete=window.deleteLayer;
  if(typeof originalDelete==='function')window.deleteLayer=function(id){const r=originalDelete(id);sync();return r};
+ window.addEventListener('resize',sync,{passive:true});
+ window.visualViewport?.addEventListener('resize',sync,{passive:true});
+ window.addEventListener('scroll',()=>requestAnimationFrame(updateFixedPreviewGeometry),{passive:true});
+ window.visualViewport?.addEventListener('scroll',()=>requestAnimationFrame(updateFixedPreviewGeometry),{passive:true});
  if(typeof renderEditor==='function')renderEditor();else sync();
 })();
 

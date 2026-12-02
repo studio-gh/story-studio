@@ -853,8 +853,11 @@ jobs:
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Photo selected · drag to move');
           await page.evaluate(() => window.toggleLanguage());
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Foto selecionada · arraste para mover');
-          await page.evaluate(()=>{const wrap=document.querySelector('#create .stage-wrap');window.scrollTo(0,window.scrollY+wrap.getBoundingClientRect().top)});
-          await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
+          await page.waitForFunction(()=>{
+            const wrap=document.querySelector('#create .stage-wrap');
+            const head=document.querySelector('#create .editor-head');
+            return wrap?.dataset.v63FixedPreview==='true' && wrap.getBoundingClientRect().top>=head.getBoundingClientRect().bottom+6;
+          });
           const photoControlsState = await page.locator('#imageControls').evaluate(el => ({display:getComputedStyle(el).display,inline:el.style.display,hidden:el.hidden,parent:getComputedStyle(el.closest('.panel-section')).display}));
           console.log('PHOTO_CONTROLS_STATE:', JSON.stringify(photoControlsState));
           assert.equal(photoControlsState.display, 'block', 'Photo controls must appear after a photo is imported');
@@ -882,6 +885,13 @@ jobs:
               photoEyedropperDisplay:getComputedStyle(photoControls.querySelector('.eyedrop-btn')).display,
               photoOutlineHexVisible:getComputedStyle(document.getElementById('mediaOutlineHex').closest('.field')).display!=='none',
               stagePosition:getComputedStyle(stageWrap).position,
+              headerBottom:document.querySelector('.app > header').getBoundingClientRect().bottom,
+              editorHeadBottom:document.querySelector('#create .editor-head').getBoundingClientRect().bottom,
+              stageTop:stageWrap.getBoundingClientRect().top,
+              stageBottom:stageWrap.getBoundingClientRect().bottom,
+              panelTop:panel.getBoundingClientRect().top,
+              panelBottom:panel.getBoundingClientRect().bottom,
+              viewportHeight:window.innerHeight,
               panelMaxHeight:getComputedStyle(panel).maxHeight,
               panelPosition:getComputedStyle(panel).position,
               panelOverflow:getComputedStyle(panel).overflowY,
@@ -901,7 +911,42 @@ jobs:
           await page.waitForFunction(()=>document.getElementById('photoAdvancedToggle')?.textContent.trim()==='More adjustments');
           await page.locator('#languageToggle').click();
           await page.waitForFunction(()=>document.getElementById('photoAdvancedToggle')?.textContent.trim()==='Mais ajustes');
-          assert.equal(photoEditingLayout.cropSliderDisplay,'none','Detailed crop sliders must stay out of the initial photo panel');
+          const photoViewportBeforeCompact=page.viewportSize();
+           await page.setViewportSize({width:390,height:460});
+           await page.waitForFunction(()=>{
+             const stage=document.querySelector('#create .stage-wrap')?.getBoundingClientRect();
+             const panel=document.querySelector('#create .panel')?.getBoundingClientRect();
+             return !!stage&&!!panel&&stage.height>=200&&panel.height>100;
+           });
+           const compactPhotoLayout=await page.evaluate(()=>{
+             const header=document.querySelector('.app > header');
+             const editorHead=document.querySelector('#create .editor-head');
+             const stage=document.querySelector('#create .stage-wrap').getBoundingClientRect();
+             const panel=document.querySelector('#create .panel');
+             const panelRect=panel.getBoundingClientRect();
+             return {
+               headerDisplay:getComputedStyle(header).display,
+               editorHeadDisplay:getComputedStyle(editorHead).display,
+               stageTop:stage.top,
+               stageBottom:stage.bottom,
+               panelTop:panelRect.top,
+               panelBottom:panelRect.bottom,
+               viewportHeight:window.innerHeight,
+               panelScrollHeight:panel.scrollHeight,
+               panelClientHeight:panel.clientHeight
+             };
+           });
+           console.log('COMPACT_PHOTO_LAYOUT:',JSON.stringify(compactPhotoLayout));
+           assert.equal(compactPhotoLayout.headerDisplay,'none','The global header must step aside on short mobile photo-editing screens');
+           assert.equal(compactPhotoLayout.editorHeadDisplay,'none','The editor action row must step aside on short mobile photo-editing screens');
+           assert.ok(compactPhotoLayout.stageTop>=0,'The compact photo preview must remain inside the viewport');
+           assert.ok(compactPhotoLayout.panelTop>=compactPhotoLayout.stageBottom+8,'The compact photo panel must begin below the preview');
+           assert.ok(compactPhotoLayout.panelBottom<=compactPhotoLayout.viewportHeight-8,'The compact photo panel must respect the bottom safe-area reserve');
+           assert.ok(compactPhotoLayout.panelScrollHeight>compactPhotoLayout.panelClientHeight,'The compact photo panel must remain independently scrollable');
+           await page.screenshot({path:'artifacts/v62-mobile-photo-editing-compact-460.png'});
+           await page.setViewportSize(photoViewportBeforeCompact);
+           await page.waitForTimeout(120);
+           assert.equal(photoEditingLayout.cropSliderDisplay,'none','Detailed crop sliders must stay out of the initial photo panel');
           assert.equal(photoEditingLayout.scaleControlVisible,false,'Generic transform controls must stay out of the initial photo panel');
           assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
           assert.equal(photoEditingLayout.colorHidden,true,'The unrelated text/shape color control must be hidden for photos');
@@ -911,7 +956,9 @@ jobs:
           assert.ok(Math.abs(photoEditingLayout.photoSize.width/photoEditingLayout.photoSize.height-.8)<.001,'New photos must preserve their source aspect ratio');
           assert.equal(photoEditingLayout.photoEyedropperDisplay,'none','The unreliable screen eyedropper must be hidden in the mobile photo panel');
           assert.equal(photoEditingLayout.photoOutlineHexVisible,false,'Advanced photo styling must start collapsed');
-          assert.equal(photoEditingLayout.stagePosition,'fixed','The photo preview must remain fixed at the top while its controls are scrolled');
+          assert.equal(photoEditingLayout.stagePosition,'fixed','The photo preview must remain fixed while its controls are scrolled');
+           assert.ok(photoEditingLayout.stageTop>=Math.max(photoEditingLayout.headerBottom,photoEditingLayout.editorHeadBottom)+6,'The photo preview must not cover the global header or editor actions');
+           assert.ok(photoEditingLayout.panelTop>=photoEditingLayout.stageBottom+8,'Photo controls must begin below the preview without overlap');
           assert.equal(photoEditingLayout.panelPosition,'fixed','Photo controls must stay in a fixed panel below the preview');
           assert.equal(photoEditingLayout.panelOverflow,'auto','Photo controls must scroll inside the space below the pinned preview');
           assert.ok(photoEditingLayout.panelScrollHeight>photoEditingLayout.panelClientHeight,'The photo panel must have a real scrollable area');
