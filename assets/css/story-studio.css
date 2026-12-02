@@ -3984,11 +3984,11 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     scroll-padding-bottom:calc(24px + env(safe-area-inset-bottom))!important;
   }
   body.v63-context-photo:not(.v87-photo-advanced-open) #create #imageControls .v87-advanced-control,
-  body.v63-context-photo:not(.v87-photo-advanced-open) #create #selectionPanelSection > .field{
+  body.v63-context-photo:not(.v87-photo-advanced-open) #create #selectionPanelSection{
     display:none!important;
   }
   body.v63-context-photo.v87-photo-advanced-open #create #imageControls .v87-advanced-control,
-  body.v63-context-photo.v87-photo-advanced-open #create #selectionPanelSection > .field{
+  body.v63-context-photo.v87-photo-advanced-open #create #selectionPanelSection{
     display:block!important;
   }
   body.v63-context-photo #create #imageControls .v87-photo-advanced-toggle{
