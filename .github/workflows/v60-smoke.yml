@@ -852,6 +852,7 @@ jobs:
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Photo selected · drag to move');
           await page.locator('#languageToggle').click();
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Foto selecionada · arraste para mover');
+          await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
           const photoControlsState = await page.locator('#imageControls').evaluate(el => ({display:getComputedStyle(el).display,inline:el.style.display,hidden:el.hidden,parent:getComputedStyle(el.closest('.panel-section')).display}));
           console.log('PHOTO_CONTROLS_STATE:', JSON.stringify(photoControlsState));
           assert.equal(photoControlsState.display, 'block', 'Photo controls must appear after a photo is imported');
@@ -970,6 +971,7 @@ jobs:
           assert.equal(advancedReset,'false','Photo advanced controls must reset when the editing panel is closed');
           await page.evaluate(id=>window.selectLayer(id),selectedPhotoId);
           await page.waitForFunction(()=>document.body.classList.contains('v63-context-photo'));
+          await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
           assert.equal(await page.locator('#stage .layer.selected img.layer-media').count(), 1, 'Imported photo must render in the selected canvas layer');
           // A failed background-removal request must preserve the original photo and must not apply sticker styling.
           await page.route('https://esm.sh/@imgly/background-removal@1.7.0', route => route.fulfill({
@@ -1102,6 +1104,7 @@ jobs:
           await page.waitForFunction(() => document.querySelector('#stage .layer img.layer-media'), null, { timeout: 30000 });
           await page.evaluate(() => window.v60SetPanel(true,'photo'));
           await page.waitForFunction(() => document.body.classList.contains('v63-context-photo'));
+          await page.waitForFunction(()=>Math.abs(document.querySelector('#create .stage-wrap').getBoundingClientRect().top)<2);
           const realPhotoLayout = await page.evaluate(() => {
             const photo=layers.find(layer=>layer.type==='image');
             const image=document.querySelector('#stage .layer.selected img.layer-media');
