@@ -3964,6 +3964,9 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 }
 
 
+/* The progressive-disclosure control is a mobile-only affordance. */
+.v87-photo-advanced-toggle{display:none!important}
+
 /* V87: keep selected-layer editing focused on mobile.
    The editor's own Concluir action replaces the global navigation while a layer is active. */
 @media(max-width:799px){
