@@ -317,3 +317,16 @@ Chromium keyboard/safe-area simulation is not physical-device proof. PR #6 remai
 - Follow-up commit 3d8e9ee532e95eaa0f1af49897a357f20faa7f5e records the QA checkpoint.
 
 **Verification status: NOT PASSED / PENDING.** No new GitHub Actions run is associated with the updated branch head. The last completed run is still #328, which failed on the older 95192df81931a2c1be2d5c686d3e4384b1eecec commit. The new layout correction has not been validated by CI, and no physical Android or iOS review has occurred. Do not mark V62 stable or approved for release on this evidence.
+
+
+## 2026-12-04 — Latest branch audit and run #331 evidence review
+
+The live GitHub state was rechecked on 2026-12-04. PR #6 remains open and Draft on `design/v62-editorial-identity`; its current head is `7e608ee504157977d4de478116181b083ae8c829`. The production `main` ref remains `db12605aa05c0968e666039ae9cf94b13c01c360`. PR #4 is merged, PR #5 remains a legacy Draft, and PR #9 is closed/merged (the old `preview/v62-mobile-test` branch still exists). No branch, merge, deployment, or production file was changed in this session.
+
+**Newer evidence supersedes the pending status above:** [Actions run #331](https://github.com/studio-gh/story-studio/actions/runs/46922746010) ran on the exact current PR head `7e608ee504157977d4de478116181b083ae8c829` on 2026-12-02 and **FAILED**. The modular asset/entrypoint checks, Chromium installation, and keyboard-layout test completed. The main mobile browser regression failed at step 9; the real-photo fixture, background-removal, draft-recovery, and photo-recovery steps were skipped. The uploaded 17-file artifact was downloaded and inspected as a contact sheet. It contains mobile home, empty canvas, text focus, arc/circle, layer panel, keyboard states, and a circle PNG. It does not contain a completed photo-editing capture or real-photo recovery/export evidence for this run.
+
+The screenshots show that the keyboard completion action is present in the tested compact viewports, but they also show a very large unused preview area with small artwork in the empty-canvas state. That visual observation is a review note, not proof that all editor layouts are acceptable. The circle PNG in the artifact was generated, but it is a dark/low-contrast artwork on a transparent background; it must be compared with the intended preview before export fidelity is signed off.
+
+**Current verification status: BLOCKED / NOT APPROVED.** The 2026-11-30 photo sizing and eyedropper changes passed run #310 on commit `6ecb75be9e7cd7c9b5a926b31d14c28f1f2611f8`, but that is older than the current branch head and does not validate the later mobile preview-positioning correction. Run #331 is the latest completed run on the current head and is red. Physical Android, iOS Safari, real gallery selection, and post-correction photo editing remain unverified. Do not request V62 approval or merge based on run #310.
+
+**Next action:** inspect the exact failing assertion/log for run #331, correct the underlying mobile interaction on this same branch, then obtain a new run on the exact resulting code commit and inspect its complete screenshots and PNG outputs. Do not treat the artifact upload step or the earlier keyboard step as a pass for the full mobile editor.
