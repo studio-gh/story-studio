@@ -330,3 +330,14 @@ The screenshots show that the keyboard completion action is present in the teste
 **Current verification status: BLOCKED / NOT APPROVED.** The 2026-11-30 photo sizing and eyedropper changes passed run #310 on commit `6ecb75be9e7cd7c9b5a926b31d14c28f1f2611f8`, but that is older than the current branch head and does not validate the later mobile preview-positioning correction. Run #331 is the latest completed run on the current head and is red. Physical Android, iOS Safari, real gallery selection, and post-correction photo editing remain unverified. Do not request V62 approval or merge based on run #310.
 
 **Next action:** inspect the exact failing assertion/log for run #331, correct the underlying mobile interaction on this same branch, then obtain a new run on the exact resulting code commit and inspect its complete screenshots and PNG outputs. Do not treat the artifact upload step or the earlier keyboard step as a pass for the full mobile editor.
+
+
+## 2026-12-07 — Exact runtime cause identified and corrected; verification pending
+
+**Live audit:** PR #6 remains open and Draft on `design/v62-editorial-identity`. PR #4 is merged; PR #5 remains the legacy Draft. `main` and its public V61 files remain unchanged. No merge or deployment was performed.
+
+**Failure diagnosis:** Actions run [#331](https://github.com/studio-gh/story-studio/actions/runs/46922746010), on commit `7e608ee504157977d4de478116181b083ae8c829`, failed during the mobile browser regression. The job log identifies an uncaught `ReferenceError: body is not defined` in `updateFixedPreviewGeometry` at `assets/js/story-studio.js:1115`. The missing reference prevented the geometry variables from being applied and the browser test then timed out waiting for the compact photo layout. The later real-photo, background-removal, and draft-recovery steps were skipped.
+
+**Correction:** commit [`575ca7c`](https://github.com/studio-gh/story-studio/commit/575ca7c0110c0befb8a4fe99ddd0f9b838d6fb75) replaces the four unbound `body.style` references in that preview-geometry routine with `document.body.style`. This is a narrow runtime fix; it does not prove the layout is now correct.
+
+**Verification status: PENDING.** No GitHub Actions run or status check is yet associated with commit `575ca7c0110c0befb8a4fe99ddd0f9b838d6fb75`. The latest completed run remains #331 (failed). Do not mark the correction as tested, do not approve V62, and do not merge. Next: obtain a new browser run on this exact commit, inspect its full screenshots and PNG exports, then resume physical Android review. iOS Safari remains untested.
