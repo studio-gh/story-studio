@@ -1112,8 +1112,8 @@ function closeShapeMenu(){
   stageWrap.style.setProperty('height',`${previewHeight}px`,'important');
   stageWrap.style.setProperty('min-height',`${previewHeight}px`,'important');
   stageWrap.style.setProperty('max-height',`${previewHeight}px`,'important');
-  body.style.setProperty('--v63-preview-top',`${Math.round(top)}px`);
-  body.style.setProperty('--v63-preview-height',`${previewHeight}px`);
+  document.body.style.setProperty('--v63-preview-top',`${Math.round(top)}px`);
+  document.body.style.setProperty('--v63-preview-height',`${previewHeight}px`);
  }
  const resetPhotoAdvanced=()=>{
   document.body.classList.remove('v87-photo-advanced-open');
@@ -1167,8 +1167,8 @@ function closeShapeMenu(){
     stage.style.setProperty('aspect-ratio','9 / 16','important');
   }else if(stageWrap.dataset.v63FixedPreview==='true'){
     ['position','top','left','right','width','transform','z-index'].forEach(prop=>stageWrap.style.removeProperty(prop));
-    body.style.removeProperty('--v63-preview-top');
-    body.style.removeProperty('--v63-preview-height');
+    document.body.style.removeProperty('--v63-preview-top');
+    document.body.style.removeProperty('--v63-preview-height');
     delete stageWrap.dataset.v63FixedPreview;
   }
   if(!compactSelectionPreview&&stageWrap.dataset.v63ShapePreview==='true'&&!keyboardOpen){
