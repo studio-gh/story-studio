@@ -1152,9 +1152,12 @@ function closeShapeMenu(){
     stageWrap.style.setProperty('align-items','center','important');
     stageWrap.style.setProperty('justify-content','flex-start','important');
     stageWrap.style.setProperty('box-sizing','border-box','important');
-    stageWrap.style.setProperty('height','clamp(320px,42vh,430px)','important');
-    stageWrap.style.setProperty('min-height','320px','important');
-    stageWrap.style.setProperty('max-height','430px','important');
+    const __v63ViewportHeight=window.visualViewport?.height||window.innerHeight;
+    const __v63ShortViewport=__v63ViewportHeight<=600;
+    const __v63PreviewHeight=Math.max(__v63ShortViewport?220:320,Math.min(__v63ShortViewport?300:430,Math.round(__v63ViewportHeight*.42)));
+    stageWrap.style.setProperty('height',`${__v63PreviewHeight}px`,'important');
+    stageWrap.style.setProperty('min-height',`${__v63PreviewHeight}px`,'important');
+    stageWrap.style.setProperty('max-height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('padding','10px','important');
     stage.style.setProperty('display','block','important');
     stage.style.setProperty('flex','0 1 auto','important');
