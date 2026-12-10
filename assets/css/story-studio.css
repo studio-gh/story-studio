@@ -4023,7 +4023,7 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     border-color:#2c2c2c!important;
     opacity:1!important;
   }
-  #photoAdvancedToggle[aria-expanded="true"]{
+  #create #imageControls #photoAdvancedToggle[aria-expanded="true"]{
     background:#2c2c2c!important;
     background-color:#2c2c2c!important;
     color:#fffcf4!important;
