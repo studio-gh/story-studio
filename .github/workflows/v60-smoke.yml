@@ -1150,8 +1150,8 @@ jobs:
           await page.locator('#file').setInputFiles('/tmp/story-studio-real-photo.jpg');
           await page.waitForFunction(() => document.querySelector('#stage .layer img.layer-media'), null, { timeout: 30000 });
           await page.evaluate(() => window.v60SetPanel(true,'photo'));
-          await page.waitForFunction(() => docuXment.body.classList.contains('v63-context-photo'));
-          const realPhotoLayout = await page.evaluate(() => {
+      await page.waitForFunction(() => document.body.classList.contains('v63-context-photo'));
+      const realPhotoLayout = await page.evaluate(() => {
             const photo=layers.find(layer=>layer.type==='image');
             const image=document.querySelector('#stage .layer.selected img.layer-media');
             const panel=document.querySelector('#create .panel');
