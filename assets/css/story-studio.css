@@ -4029,6 +4029,7 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     color:#fffcf4!important;
     border-color:#2c2c2c!important;
     opacity:1!important;
+    transition:none!important;
   }
 }
 
