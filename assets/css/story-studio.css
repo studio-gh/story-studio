@@ -3028,16 +3028,22 @@ html,body{background:#fffcf4!important;color:#2c2c2c!important}
 #create .custom-color .native-color{accent-color:#ff9614}
 @media(max-width:799px){
  body.v62-curve-editing #create:has(#curveControls[style*="display: block"]) .stage-wrap{
-  position:sticky!important;top:0!important;left:auto!important;right:auto!important;
-  height:auto!important;min-height:0!important;max-height:none!important;
-  margin:0!important;padding:6px 8px 9px!important;overflow:visible!important;
+  position:fixed!important;top:176px!important;left:0!important;right:0!important;
+  z-index:1400!important;width:100%!important;height:258px!important;min-height:258px!important;max-height:258px!important;
+  box-sizing:border-box!important;margin:0!important;padding:6px 8px 8px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+  overflow:hidden!important;background:rgba(255,252,244,.99)!important;border-bottom:1px solid #ded8cd!important;
+ }
+ body.v62-curve-editing #create:has(#curveControls[style*="display: block"]) .stage{
+  display:block!important;width:min(33vw,128px)!important;max-width:128px!important;height:auto!important;
+  aspect-ratio:9/16!important;max-height:228px!important;flex:0 0 auto!important;margin:0 auto!important;
  }
  body.v62-curve-editing #create:has(#curveControls[style*="display: block"]) .panel{
-  position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
-  width:100%!important;height:auto!important;min-height:260px!important;max-height:calc(100dvh - 430px)!important;
-  margin:8px 0 100px!important;padding-bottom:18px!important;
+  position:fixed!important;left:10px!important;right:10px!important;top:440px!important;bottom:68px!important;
+  width:auto!important;height:auto!important;max-height:none!important;
+  margin:0!important;padding-bottom:18px!important;
   overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
-  transform:none!important;border-radius:15px!important;
+  transform:none!important;border-radius:16px 16px 0 0!important;z-index:1250!important;
  }
  #create .workspace:has(.panel.v60-open) .stage-wrap{top:0!important}
  #create .workspace:has(.panel.v60-open) .stage{width:116px!important;max-width:116px!important;min-width:116px!important}
@@ -3149,10 +3155,19 @@ body #create .panel.v63-visible{display:block!important}
 #create .creation-dock button span{color:#ff9614!important}
 #create .creation-dock button.dock-primary{background:#ff9614!important;color:#2c2c2c!important;border-color:#ff9614!important}
 #create .creation-dock button.dock-primary span{color:#2c2c2c!important}
-#create .shape-grid#shapeOptionsMenu{position:fixed!important;z-index:1600!important;left:12px!important;right:12px!important;bottom:calc(145px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;padding:12px!important;background:#fffefa!important;border:1px solid #ded8cd!important;border-radius:16px!important;box-shadow:0 12px 32px rgba(44,44,44,.16)!important}
+#create .shape-grid#shapeOptionsMenu{position:fixed!important;z-index:1600!important;left:12px!important;right:12px!important;bottom:calc(145px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:10px!important;background:#fffefa!important;border:1px solid #ded8cd!important;border-radius:16px!important;box-shadow:0 12px 32px rgba(44,44,44,.16)!important}
 #create .shape-grid#shapeOptionsMenu[hidden]{display:none!important}
-#create .shape-grid#shapeOptionsMenu .shape-btn{min-height:72px;background:#fffcf4!important;border-color:#ded8cd!important;color:#2c2c2c!important}
-#create .shape-grid#shapeOptionsMenu .shape-btn svg{width:28px;height:28px}
+#create .shape-grid#shapeOptionsMenu .shape-btn{min-height:60px;background:#fffcf4!important;border-color:#ded8cd!important;color:#2c2c2c!important}
+#create .shape-grid#shapeOptionsMenu .shape-btn svg{width:24px;height:24px}
+/* V88: shape labels wrap instead of overflowing. The label was a bare text node
+   (an anonymous flex item) in a column flex button, so it sized to content and
+   overflowed centered, truncating long labels like "Cantos arredondados" to
+   "ntos arredond". A real element wraps and stays inside the button. */
+#create .shape-btn .shape-label{
+ display:block!important;width:100%!important;max-width:100%!important;
+ overflow-wrap:break-word!important;white-space:normal!important;text-align:center!important;
+}
+#create .shape-grid#shapeOptionsMenu .shape-btn .shape-label{font-size:10px!important;line-height:1.25!important}
 #create .text-edit-done{margin-top:10px}
 #create .text-effects-controls .row{display:none}
 #create #textEffectsControls>.row{display:none!important}
@@ -3440,6 +3455,33 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 #create .layer.selected .width-handle:before{
  content:"";position:absolute;inset:-10px;
 }
+/* V88: keep selection handles a constant visual size and clearly UI, not content.
+   Handles are children of the scaled layer element, so the layer scale scales
+   them too: at scale 2-3x a 22px handle rendered as a 44-66px brown/teal circle
+   that looked like part of the artwork. Counter-scale each handle by the layer
+   scale (published as --layer-scale on .layer by renderEditor, updateLayerVisual
+   and resizePreview) and grow the invisible touch target by the same factor so
+   it stays generous on screen. Neutral white/dark styling so a handle reads as
+   a control, never as content. The delete button keeps its accent background
+   with a white x, also counter-scaled so it does not balloon. */
+#create .layer.selected .resize-handle,
+#create .layer.selected .rotate-handle,
+#create .layer.selected .width-handle{
+ background:#fffefa!important;border-color:#2c2c2c!important;
+}
+#create .layer.selected .resize-handle{transform:scale(calc(1 / var(--layer-scale, 1)))!important}
+#create .layer.selected .rotate-handle{transform:translateX(-50%) scale(calc(1 / var(--layer-scale, 1)))!important}
+#create .layer.selected .width-handle{transform:translateY(-50%) scale(calc(1 / var(--layer-scale, 1)))!important}
+#create .layer.selected .delete{
+ transform:scale(calc(1 / var(--layer-scale, 1)))!important;
+ background:var(--accent)!important;color:#fff!important;
+ border:2px solid #fffefa!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;
+}
+#create .layer.selected .handle:before,
+#create .layer.selected .width-handle:before,
+#create .layer.selected .delete:before{
+ content:"";position:absolute;inset:calc(-10px * var(--layer-scale, 1))!important;
+}
 #create .creation-dock{grid-template-columns:repeat(3,minmax(0,1fr))!important;justify-content:center!important}
 #create .creation-dock button{justify-self:center!important;width:min(100%,132px)!important}
 #create .creation-dock{justify-items:center!important}
@@ -3508,6 +3550,64 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
   display:block!important;align-self:flex-start!important;width:100%!important;margin:0 0 3px!important;
  }
  body.v62-curve-editing #create .creation-dock{display:none!important}
+}
+
+
+/* V88: pin the curve preview without depending on the inline-style substring.
+   The :has(#curveControls[style*="display: block"]) selectors above only match
+   while the controls' serialized inline style contains that exact substring;
+   if any script path sets visibility another way, the preview fell back to
+   sticky/relative and scrolled out of view on a real phone. This fallback keys
+   on the curve-editing body class (set from layer state) and the mere presence
+   of #curveControls, with the identical 176px / 258px / 440px geometry the
+   smoke test asserts, so it cannot change the tested layout. */
+@media(max-width:799px){
+ body.v62-curve-editing #create:has(#curveControls) .stage-wrap{
+  position:fixed!important;top:176px!important;left:0!important;right:0!important;
+  z-index:1400!important;width:100%!important;height:258px!important;min-height:258px!important;max-height:258px!important;
+  box-sizing:border-box!important;margin:0!important;padding:6px 8px 8px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+  overflow:hidden!important;background:rgba(255,252,244,.99)!important;border-bottom:1px solid #ded8cd!important;
+ }
+ body.v62-curve-editing #create:has(#curveControls) .stage{
+  display:block!important;width:min(33vw,128px)!important;max-width:128px!important;height:auto!important;
+  aspect-ratio:9/16!important;max-height:228px!important;flex:0 0 auto!important;margin:0 auto!important;
+ }
+ body.v62-curve-editing #create:has(#curveControls) .panel{
+  position:fixed!important;left:10px!important;right:10px!important;top:440px!important;bottom:68px!important;
+  width:auto!important;height:auto!important;max-height:none!important;
+  margin:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  z-index:1250!important;border-radius:16px 16px 0 0!important;
+ }
+}
+
+
+/* V88: pin the preview while a text layer is selected (no curve, keyboard closed).
+   Text was excluded from the v63 fixed-preview path, so the preview lived in
+   normal flow and scrolled out of view while the user worked through the text
+   controls. Pin it with the same compact 176px / 258px / 440px geometry as the
+   curve sheet. Deliberately weaker than the V69 text-focus rules, so while the
+   text field is focused (typing) the larger V69 preview still governs; this
+   only applies once focus leaves the field. Keyboard-open states are excluded
+   so the v80 keyboard layout keeps control while typing. */
+@media(max-width:799px){
+ body.v63-context-text:not(.keyboard-open) #create.view.active .workspace .stage-wrap{
+  position:fixed!important;top:176px!important;left:0!important;right:0!important;
+  z-index:1400!important;width:100%!important;height:258px!important;min-height:258px!important;max-height:258px!important;
+  box-sizing:border-box!important;margin:0!important;padding:6px 8px 8px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+  overflow:hidden!important;background:rgba(255,252,244,.99)!important;border-bottom:1px solid #ded8cd!important;
+ }
+ body.v63-context-text:not(.keyboard-open) #create.view.active .workspace .stage-wrap #stage{
+  display:block!important;flex:0 0 auto!important;width:min(33vw,128px)!important;min-width:128px!important;max-width:128px!important;
+  height:auto!important;max-height:228px!important;aspect-ratio:9/16!important;margin:0 auto!important;overflow:visible!important;
+ }
+ body.v63-context-text:not(.keyboard-open) #create.view.active .workspace .panel{
+  position:fixed!important;left:10px!important;right:10px!important;top:440px!important;bottom:68px!important;
+  width:auto!important;height:auto!important;max-height:none!important;
+  margin:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  z-index:1250!important;border-radius:16px 16px 0 0!important;
+ }
 }
 
 
