@@ -4145,17 +4145,44 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 }
 
 /* V62 QA marker: header-safe mobile preview regression, 2026-12-02. */
-/* V90: square canvas (1:1). The stage fills the preview width on phones and
-   fits the workspace on desktop. This block sits last and overrides every
-   earlier 9:16 stage rule (base, V60 compact, V71, V85, curve, keyboard and
-   empty states) by matching their specificity and winning on source order.
-   JS inline styles still govern the compact and keyboard-open states; they
-   set the same 1:1 geometry. The logical canvas is 500x500 and exports are
-   1400x1400 square PNGs. */
+/* V91: square canvas (1:1), corrected geometry authority.
+   V90 lost the cascade in the empty/text states: state rules such as
+   body.v63-empty ... #stage (specificity 2,5,1) beat V90's (2,5,0), so the
+   stage stayed 9:16 (342x608 at 390x844, ratio 1.78). The selectors below
+   add html/body and copy the state selectors that carry an ID inside :has(),
+   so they win on specificity, not just source order.
+   Normal mobile/desktop: the wrap height is auto and the stage is width:100%
+   with aspect-ratio 1/1 and flex:0 0 auto, so the square fills the preview
+   width with no side gaps and is never stretched by flex-grow or capped by
+   max-height (a max-height cap does not shrink the width, it distorts).
+   Pinned text/curve previews keep their fixed 258px wrap (the panel geometry
+   depends on it), so there the stage fits by height and stays square.
+   JS inline styles govern shape/photo compact and keyboard-open states. */
 @media (max-width:799px){
-  #create.view.active .workspace .stage-wrap #stage.stage{
+  /* The pinned curve preview sits at top:228px while the export toast is
+     visible; the toast row must end above it. The shorter square layout
+     changed the scroll position and the row overlapped by ~1px. */
+  #create > .toast.inline-mobile-toast{
+    margin:6px 0 10px!important;padding:7px 12px!important;
+  }
+  html body #create.view.active .workspace .stage-wrap,
+  html body.v63-empty #create.view.active .workspace .stage-wrap,
+  html body:not(.keyboard-open):has(#textValue:focus) #create.view.active .workspace .stage-wrap{
+    height:auto!important;min-height:0!important;max-height:none!important;
+  }
+  html body #create.view.active .workspace .stage-wrap #stage.stage,
+  html body:not(.keyboard-open):has(#textValue:focus) #create.view.active .workspace .stage-wrap #stage.stage{
     width:100%!important;max-width:100%!important;min-width:0!important;
-    height:auto!important;min-height:0!important;max-height:100%!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    aspect-ratio:1/1!important;margin:0 auto!important;
+    flex:0 0 auto!important;
+  }
+  html body.v63-context-text:not(.keyboard-open) #create.view.active .workspace .stage-wrap #stage.stage,
+  html body.v62-curve-editing #create:has(#curveControls) .workspace .stage-wrap #stage.stage,
+  html body.v62-curve-editing:has(#curveControls[style*="display: block"]) #create.view.active .workspace .stage-wrap #stage.stage{
+    width:auto!important;max-width:100%!important;min-width:0!important;
+    height:calc(100% - 18px)!important;min-height:0!important;
+    max-height:calc(100% - 18px)!important;
     aspect-ratio:1/1!important;margin:0 auto!important;
     flex:0 0 auto!important;
   }
@@ -4167,10 +4194,13 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
   }
 }
 @media (min-width:800px){
-  #create.view.active .workspace .stage-wrap #stage.stage{
-    width:auto!important;max-width:100%!important;min-width:0!important;
-    height:100%!important;min-height:0!important;max-height:100%!important;
+  html body #create.view.active .workspace .stage-wrap{
+    height:auto!important;min-height:0!important;max-height:none!important;
+  }
+  html body #create.view.active .workspace .stage-wrap #stage.stage{
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
     aspect-ratio:1/1!important;margin:0 auto!important;
-    flex:0 1 auto!important;
+    flex:0 0 auto!important;
   }
 }

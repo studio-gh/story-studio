@@ -1127,7 +1127,10 @@ function closeShapeMenu(){
   const viewportHeight=window.visualViewport?.height||window.innerHeight;
   const shortViewport=viewportHeight<=600;
   const top=Math.max(0,headerBottom,editorHeadBottom)+8;
-  const previewHeight=Math.max(shortViewport?220:320,Math.min(shortViewport?300:430,Math.round(viewportHeight*(shortViewport?.42:.5))));/* V88: non-short viewports use 50% of the viewport so the editing preview matches the final size more closely; short viewports keep 42% (220px, the tested compact height). */
+  /* Square canvas: cap the wrap at the height a full-width square needs
+     (stage width + label + padding), otherwise flex/max-height distort it. */
+  const squareWrapHeight=Math.min(window.innerWidth-22,560)-22+40;
+  const previewHeight=Math.min(squareWrapHeight,Math.max(shortViewport?220:320,Math.min(shortViewport?300:430,Math.round(viewportHeight*(shortViewport?.42:.5)))));/* V88: non-short viewports use 50% of the viewport so the editing preview matches the final size more closely; short viewports keep 42% (220px, the tested compact height). */
   stageWrap.style.setProperty('top',`${Math.round(top)}px`,'important');
   stageWrap.style.setProperty('height',`${previewHeight}px`,'important');
   stageWrap.style.setProperty('min-height',`${previewHeight}px`,'important');
@@ -1174,19 +1177,23 @@ function closeShapeMenu(){
     stageWrap.style.setProperty('box-sizing','border-box','important');
     const __v63ViewportHeight=window.visualViewport?.height||window.innerHeight;
     const __v63ShortViewport=__v63ViewportHeight<=600;
-    const __v63PreviewHeight=Math.max(__v63ShortViewport?220:320,Math.min(__v63ShortViewport?300:430,Math.round(__v63ViewportHeight*(__v63ShortViewport?.42:.5))));/* V88: keep in sync with updateFixedPreviewGeometry (50% for non-short, 42% for short); the mismatch between these two was the #337 compact-panel bug. */
+    const __v63SquareWrapHeight=Math.min(window.innerWidth-22,560)-22+40;
+    const __v63PreviewHeight=Math.min(__v63SquareWrapHeight,Math.max(__v63ShortViewport?220:320,Math.min(__v63ShortViewport?300:430,Math.round(__v63ViewportHeight*(__v63ShortViewport?.42:.5)))));/* V88: keep in sync with updateFixedPreviewGeometry (50% for non-short, 42% for short); the mismatch between these two was the #337 compact-panel bug. Square cap as in updateFixedPreviewGeometry. */
     stageWrap.style.setProperty('height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('min-height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('max-height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('padding','10px','important');
     stage.style.setProperty('display','block','important');
-    stage.style.setProperty('flex','1 1 auto','important');
-    stage.style.setProperty('width','100%','important');
+    /* flex:0 0 auto: flex-grow stretched the square to the wrap height
+       (346x382 at 390x844). Width is capped by the available height so
+       short viewports fit a smaller square instead of squashing it. */
+    stage.style.setProperty('flex','0 0 auto','important');
+    stage.style.setProperty('width',`min(100%, ${__v63PreviewHeight-40}px)`,'important');
     stage.style.setProperty('height','auto','important');
     stage.style.setProperty('min-width','0','important');
     stage.style.setProperty('min-height','0','important');
     stage.style.setProperty('max-width','100%','important');
-    stage.style.setProperty('max-height','100%','important');
+    stage.style.setProperty('max-height','none','important');
     stage.style.setProperty('aspect-ratio','1 / 1','important');/* Square canvas: fills the preview width, no side gaps. */
   }else if(stageWrap.dataset.v63FixedPreview==='true'){
     ['position','top','left','right','width','transform','z-index'].forEach(prop=>stageWrap.style.removeProperty(prop));
