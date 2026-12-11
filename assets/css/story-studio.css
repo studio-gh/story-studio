@@ -4145,3 +4145,32 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 }
 
 /* V62 QA marker: header-safe mobile preview regression, 2026-12-02. */
+/* V90: square canvas (1:1). The stage fills the preview width on phones and
+   fits the workspace on desktop. This block sits last and overrides every
+   earlier 9:16 stage rule (base, V60 compact, V71, V85, curve, keyboard and
+   empty states) by matching their specificity and winning on source order.
+   JS inline styles still govern the compact and keyboard-open states; they
+   set the same 1:1 geometry. The logical canvas is 500x500 and exports are
+   1400x1400 square PNGs. */
+@media (max-width:799px){
+  #create.view.active .workspace .stage-wrap #stage.stage{
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    height:auto!important;min-height:0!important;max-height:100%!important;
+    aspect-ratio:1/1!important;margin:0 auto!important;
+    flex:0 0 auto!important;
+  }
+  html body.keyboard-open #create.view.active .workspace .stage-wrap #stage.stage{
+    width:auto!important;max-width:100%!important;min-width:0!important;
+    height:100%!important;min-height:0!important;max-height:100%!important;
+    aspect-ratio:1/1!important;margin:0 auto!important;
+    flex:0 1 auto!important;
+  }
+}
+@media (min-width:800px){
+  #create.view.active .workspace .stage-wrap #stage.stage{
+    width:auto!important;max-width:100%!important;min-width:0!important;
+    height:100%!important;min-height:0!important;max-height:100%!important;
+    aspect-ratio:1/1!important;margin:0 auto!important;
+    flex:0 1 auto!important;
+  }
+}
