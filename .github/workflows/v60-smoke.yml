@@ -1002,7 +1002,7 @@ jobs:
             return {stageTop:wrap.top,stageBottom:wrap.bottom,panelTop:pr.top,panelScrollTop:panel.scrollTop,panelBottom:pr.bottom};
           });
           console.log('STICKY_PHOTO_PREVIEW_STATE:',JSON.stringify(stickyPhotoState));
-          assert.ok(Math.abs(stickyPhotoState.stageTop)<2,'Photo preview must stay at the top while the panel scrolls');
+          assert.ok(Math.abs(stickyPhotoState.stageTop-photoEditingLayout.stageTop)<2,'Photo preview must stay at the top while the panel scrolls');
           assert.ok(stickyPhotoState.panelTop>=stickyPhotoState.stageBottom-2,'Photo controls must remain below, not underneath, the pinned preview');
           assert.ok(stickyPhotoState.panelTop-stickyPhotoState.stageBottom<=40,'Photo controls should stay close to the pinned preview without a large empty gap');
           assert.ok(stickyPhotoState.panelScrollTop>0,'Photo controls must support independent scrolling');
