@@ -950,7 +950,7 @@ jobs:
           assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
           assert.equal(photoEditingLayout.colorHidden,true,'The unrelated text/shape color control must be hidden for photos');
           assert.equal(photoEditingLayout.duplicateZoomHidden,true,'The duplicate zoom control must not appear beside the scale slider');
-          assert.ok(photoEditingLayout.photoCanvasFit.width>=.85 && photoEditingLayout.photoCanvasFit.width<=.87,'A portrait photo should start at about 86% of the story canvas width');
+          assert.ok(photoEditingLayout.photoCanvasFit.width>=.57 && photoEditingLayout.photoCanvasFit.width<=.58,'A portrait photo should start at about 58% of the story canvas width');
           assert.ok(photoEditingLayout.photoCanvasFit.height<=.72,'A portrait photo must remain within 72% of the story canvas height');
           assert.ok(Math.abs(photoEditingLayout.photoSize.width/photoEditingLayout.photoSize.height-.8)<.001,'New photos must preserve their source aspect ratio');
           assert.equal(photoEditingLayout.photoEyedropperDisplay,'none','The unreliable screen eyedropper must be hidden in the mobile photo panel');
@@ -1172,7 +1172,7 @@ jobs:
           });
           console.log('REAL_PHOTO_EDITING_LAYOUT:',JSON.stringify(realPhotoLayout));
           assert.ok(realPhotoLayout.natural.width>0 && realPhotoLayout.natural.height>0,'The real photo must be decoded before visual review');
-          assert.ok(realPhotoLayout.canvasFit.width>=.85 && realPhotoLayout.canvasFit.width<=.87,'The real portrait photo should start at about 86% of the story canvas width');
+          assert.ok(realPhotoLayout.canvasFit.width>=.57 && realPhotoLayout.canvasFit.width<=.58,'The real portrait photo should start at about 58% of the story canvas width');
           assert.ok(realPhotoLayout.canvasFit.height<=.72,'The real portrait photo must remain within the story canvas height limit');
           assert.equal(realPhotoLayout.stagePosition,'fixed','The real-photo preview must remain fixed at the top while editing');
           assert.equal(realPhotoLayout.dockDisplay,'none','The creation dock must stay out of the way during real-photo editing');
@@ -1359,18 +1359,18 @@ jobs:
           const photoExportFixture = await page.evaluate(() => {
             const photo = layers.find(layer => layer.type === 'image');
             if (!photo) return null;
-            photo.x = 250; photo.y = 460; photo.scale = 0.72;
+            photo.x = 250; photo.y = 280; photo.scale = 0.72;
             photo.opacity = 1; photo.visible = true; photo.fit = 'contain';
             const text = {
               id:newId(),type:'text',text:'PHOTO EXPORT',fontFamily:'DM Sans',fontSize:52,
-              textWidth:440,color:'#151515',opacity:1,scale:1,rotation:0,x:250,y:150,
+              textWidth:440,color:'#151515',opacity:1,scale:1,rotation:0,x:250,y:70,
               letterSpacing:0,lineHeight:1,textAlign:'center',outline:false,outlineWidth:3,
               outlineColor:'#ffffff',shadow:false,shadowBlur:8,shadowOffset:4,shadowColor:'#000000',
               curve:0,highlight:false,highlightPadding:10,highlightRadius:8,
               highlightColor:'#ffffff',highlightOpacity:.85,visible:true,locked:false
             };
             const shape = {
-              id:newId(),type:'shape',shape:'circle',name:'Circle',x:250,y:760,w:150,h:150,
+              id:newId(),type:'shape',shape:'circle',name:'Circle',x:250,y:420,w:150,h:150,
               scale:1,rotation:0,opacity:1,color:'#ff961a',strokeColor:'#ff961a',
               strokeWidth:0,noFill:false,visible:true,locked:false
             };
