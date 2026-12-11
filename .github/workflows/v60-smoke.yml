@@ -355,7 +355,7 @@ jobs:
           assert.equal(stageVisible,true,'Canvas must have visible geometry on editor entry');
           let rect = await stage.boundingBox();
           assert.ok(rect && rect.width > 100 && rect.height > 170, 'Mobile canvas must be visible and usable');
-          assert.ok(Math.abs(rect.height / rect.width - 16/9) < 0.035, 'Logical artboard must preserve its 9:16 geometry while fitting the responsive workspace');
+          assert.ok(Math.abs(rect.height / rect.width - 1) < 0.035, 'Logical artboard must preserve its 1:1 geometry while fitting the responsive workspace');
           await page.screenshot({ path: 'artifacts/v62-mobile-empty-canvas.png' });
 
           await page.evaluate(() => window.addText('Story Studio V61'));
@@ -389,7 +389,7 @@ jobs:
           });
           assert.ok(expandedPreview.stageHeight > 180 && expandedPreview.stageHeight < 520, 'Preview must remain useful without consuming the full mobile workspace');
           assert.ok(expandedPreview.dock.bottom <= 844, 'Creation actions must remain within the mobile viewport');
-          assert.ok(Math.abs(expandedPreview.stageRatio-16/9)<0.035,'Text editing must preserve the logical 9:16 artboard ratio');
+          assert.ok(Math.abs(expandedPreview.stageRatio-1)<0.035,'Text editing must preserve the logical 1:1 artboard ratio');
           assert.equal(expandedPreview.layerVisible,true,'New text must remain visible inside the expanded preview');
           assert.equal(expandedPreview.copyExists,true,'Copy PNG must be available beside Export PNG');
           assert.equal(expandedPreview.copyActionCount,1,'The editor must show exactly one Copy PNG action');
@@ -482,7 +482,7 @@ jobs:
           assert.equal(keyboardState.keyboardOpen,true,'Keyboard emulation must remain active for the compact layout checks');
           assert.ok(keyboardState.canvasBottom-keyboardState.canvasTop>=230,'Keyboard preview must remain large enough to read the composition');
            const keyboardStage=await page.locator('#stage').boundingBox();
-           assert.ok(Math.abs(keyboardStage.height/keyboardStage.width-16/9)<0.035,'Keyboard-open preview must preserve the logical 9:16 artboard ratio');
+           assert.ok(Math.abs(keyboardStage.height/keyboardStage.width-1)<0.035,'Keyboard-open preview must preserve the logical 1:1 artboard ratio');
           assert.ok(keyboardState.canvasTop >= -2 && keyboardState.canvasBottom < keyboardState.viewport * 0.68, 'Compact layout emulation should keep the canvas in the top region');
           assert.ok(keyboardState.inputTop >= keyboardState.canvasBottom - 1 && keyboardState.inputTop < keyboardState.viewport, 'Text input should remain below the preview and in the visible area');
           assert.ok(keyboardState.panelHeight >= 120, 'Keyboard panel must retain enough height for editing controls');
@@ -631,7 +631,7 @@ jobs:
           assert.equal(curvePanelState.curveControlsDisplay,'block','Curve controls must remain open for curved text');
           assert.equal(curvePanelState.panelVisible,true,'Curve controls panel must remain visible while editing');
           assert.equal(curvePanelState.curveVisible,true,'Curve controls must be visible after selecting circular text');
-          assert.ok(curvePanelState.stageRatio > 0.25 && curvePanelState.stageRatio < 4,'Circular text preview must remain measurable inside the responsive workspace without forcing a full 9:16 frame');
+          assert.ok(curvePanelState.stageRatio > 0.25 && curvePanelState.stageRatio < 4,'Circular text preview must remain measurable inside the responsive workspace without forcing a full 1:1 frame');
           assert.ok(curvePanelState.panelTop >= curvePanelState.canvasBottom - 2,'Curve controls must not cover the Story preview');
           assert.ok(curvePanelState.panelTop < curvePanelState.viewport - 100,'Curve editing panel must start inside the visible mobile screen');
           assert.ok(curvePanelState.panelHeight > 120,'Curve editing panel must reserve real space for its controls');
@@ -683,7 +683,7 @@ jobs:
             const el=document.querySelector('#stage .layer.shape-layer.selected');
             const stage=document.querySelector('#stage');
             const er=el?.getBoundingClientRect(),sr=stage?.getBoundingClientRect();
-            return !!el && er.width>20 && er.height>20 && sr.width>100 && sr.height>180 && Math.abs(sr.height/sr.width-16/9)<0.035;
+            return !!el && er.width>20 && er.height>20 && sr.width>100 && sr.height>180 && Math.abs(sr.height/sr.width-1)<0.035;
           }, null, {timeout:5000});
           await page.waitForFunction(() => document.getElementById('selectionControls')?.textContent.trim() === 'Forma selecionada · arraste para mover');
           assert.equal(await page.locator('#stage .layer').count(), 2, 'Adding a shape must create a second layer');
@@ -743,13 +743,13 @@ jobs:
           console.log('SHAPE_READY_STATE:',JSON.stringify(shapeReady));
           assert.ok(shapeReady.selected && shapeReady.shapeWidth>20 && shapeReady.shapeHeight>20 && shapeReady.stageWidth>100 && shapeReady.stageHeight>180,
             'Shape must be selected and canvas geometry measurable before pointer gesture');
-          assert.ok(Math.abs(shapeReady.stageRatio-16/9)<0.035,'Shape editing must preserve the logical 9:16 artboard ratio');
+          assert.ok(Math.abs(shapeReady.stageRatio-1)<0.035,'Shape editing must preserve the logical 1:1 artboard ratio');
           // Keep shape gesture coverage independent from text-panel/layer-management state.
           await page.locator('#stage .layer.shape-layer').last().click({force:true});
           await page.waitForFunction(() => document.querySelector('#stage .layer.shape-layer.selected'));
           await page.waitForFunction(() => document.querySelector('#stage').getBoundingClientRect().height > 100);
 
-          // Regression: moving a shape must use the same 9:16 coordinate scale on both axes,
+          // Regression: moving a shape must use the same 1:1 coordinate scale on both axes,
           // remain inside the artboard, and never escape over the editor title/menu.
           const shapeDragBefore = await page.locator('#stage .layer.selected').boundingBox();
           const stageBounds = await page.locator('#stage').boundingBox();
@@ -768,7 +768,7 @@ jobs:
           });
           console.log('SHAPE_DRAG_CENTER_STATE:', JSON.stringify(shapeDragAfter));
           const yUnit = shapeDragAfter.canvasWidth/500;
-          assert.ok(Math.abs(shapeDragAfter.x-250)<5 && Math.abs(shapeDragAfter.y-(500*16/9/2))<5, 'Dragging the shape to the artboard center must map X and Y using the same logical unit');
+          assert.ok(Math.abs(shapeDragAfter.x-250)<5 && Math.abs(shapeDragAfter.y-(500*1/2))<5, 'Dragging the shape to the artboard center must map X and Y using the same logical unit');
           assert.ok(Math.abs((shapeDragAfter.left+shapeDragAfter.right)/2-(shapeDragAfter.stageLeft+shapeDragAfter.stageRight)/2)<3, 'Shape visual center must match the artboard center horizontally');
           assert.ok(Math.abs((shapeDragAfter.top+shapeDragAfter.bottom)/2-(shapeDragAfter.stageTop+shapeDragAfter.stageBottom)/2)<3, 'Shape visual center must match the artboard center vertically');
 
@@ -787,7 +787,7 @@ jobs:
             return {x:l?.x,y:l?.y,top:r.top,bottom:r.bottom,left:r.left,right:r.right,stageTop:a.top,stageBottom:a.bottom,stageLeft:a.left,stageRight:a.right};
           });
           console.log('SHAPE_DRAG_EDGE_STATE:',JSON.stringify(shapeEdgeState));
-          assert.ok(shapeEdgeState.x>=0&&shapeEdgeState.x<=500&&shapeEdgeState.y>=0&&shapeEdgeState.y<=500*16/9,'Shape center must stay inside the 9:16 coordinate system');
+          assert.ok(shapeEdgeState.x>=0&&shapeEdgeState.x<=500&&shapeEdgeState.y>=0&&shapeEdgeState.y<=500*1,'Shape center must stay inside the 1:1 coordinate system');
           assert.ok(shapeEdgeState.top>=shapeEdgeState.stageTop-2&&shapeEdgeState.left>=shapeEdgeState.stageLeft-2,'Shape cannot escape above or left of the artboard');
           assert.ok(shapeEdgeState.bottom<=shapeEdgeState.stageBottom+2&&shapeEdgeState.right<=shapeEdgeState.stageRight+2,'Shape cannot escape below or right of the artboard');
 
@@ -796,10 +796,10 @@ jobs:
           const exportShapeFixture = await page.evaluate(() => {
             const shape=layers.find(layer=>layer.type==='shape');
             if(!shape)return null;
-            shape.x=350; shape.y=550;
+            shape.x=350; shape.y=350;
             return {x:shape.x,y:shape.y};
           });
-          assert.ok(exportShapeFixture && exportShapeFixture.x+75<500 && exportShapeFixture.y+75<(500*16/9),
+          assert.ok(exportShapeFixture && exportShapeFixture.x+75<500 && exportShapeFixture.y+75<(500*1),
             'The export fixture shape must remain inside the logical artboard');
 
           await page.evaluate(() => document.querySelector('#v63PanelClose')?.click());
@@ -950,7 +950,7 @@ jobs:
           assert.equal(photoEditingLayout.photoBeforeGeneral,true,'Photo-specific actions must appear before generic layer adjustments');
           assert.equal(photoEditingLayout.colorHidden,true,'The unrelated text/shape color control must be hidden for photos');
           assert.equal(photoEditingLayout.duplicateZoomHidden,true,'The duplicate zoom control must not appear beside the scale slider');
-          assert.ok(photoEditingLayout.photoCanvasFit.width>=.85 && photoEditingLayout.photoCanvasFit.width<=.87,'A portrait photo should start at about 86% of the story canvas width');
+          assert.ok(photoEditingLayout.photoCanvasFit.width>=.57 && photoEditingLayout.photoCanvasFit.width<=.58,'A portrait photo should start at about 58% of the story canvas width');
           assert.ok(photoEditingLayout.photoCanvasFit.height<=.72,'A portrait photo must remain within 72% of the story canvas height');
           assert.ok(Math.abs(photoEditingLayout.photoSize.width/photoEditingLayout.photoSize.height-.8)<.001,'New photos must preserve their source aspect ratio');
           assert.equal(photoEditingLayout.photoEyedropperDisplay,'none','The unreliable screen eyedropper must be hidden in the mobile photo panel');
@@ -1112,7 +1112,7 @@ jobs:
           assert.equal(await desktop.locator('#create .creation-dock').evaluate(el => getComputedStyle(el).display), 'none', 'Mobile creation dock must be hidden on desktop');
           const desktopStage = await desktop.locator('#stage').boundingBox();
           assert.ok(desktopStage && desktopStage.width>200 && desktopStage.height>350, 'Desktop preview must remain large while preserving its portrait artboard ratio');
-          assert.ok(Math.abs(desktopStage.height/desktopStage.width-16/9)<0.035, 'Desktop artboard must preserve the logical 9:16 ratio');
+          assert.ok(Math.abs(desktopStage.height/desktopStage.width-1)<0.035, 'Desktop artboard must preserve the logical 1:1 ratio');
           assert.equal(await desktop.locator('#selectionControls').evaluate(el => getComputedStyle(el.closest('.panel-section')).display), 'none', 'Desktop selected-layer controls must be hidden on an empty canvas');
           await desktop.evaluate(() => window.scrollTo(0,0));
           await desktop.screenshot({ path: 'artifacts/v62-desktop-empty-canvas.png' });
@@ -1172,7 +1172,7 @@ jobs:
           });
           console.log('REAL_PHOTO_EDITING_LAYOUT:',JSON.stringify(realPhotoLayout));
           assert.ok(realPhotoLayout.natural.width>0 && realPhotoLayout.natural.height>0,'The real photo must be decoded before visual review');
-          assert.ok(realPhotoLayout.canvasFit.width>=.85 && realPhotoLayout.canvasFit.width<=.87,'The real portrait photo should start at about 86% of the story canvas width');
+          assert.ok(realPhotoLayout.canvasFit.width>=.57 && realPhotoLayout.canvasFit.width<=.58,'The real portrait photo should start at about 58% of the story canvas width');
           assert.ok(realPhotoLayout.canvasFit.height<=.72,'The real portrait photo must remain within the story canvas height limit');
           assert.equal(realPhotoLayout.stagePosition,'fixed','The real-photo preview must remain fixed at the top while editing');
           assert.equal(realPhotoLayout.dockDisplay,'none','The creation dock must stay out of the way during real-photo editing');
@@ -1359,18 +1359,18 @@ jobs:
           const photoExportFixture = await page.evaluate(() => {
             const photo = layers.find(layer => layer.type === 'image');
             if (!photo) return null;
-            photo.x = 250; photo.y = 460; photo.scale = 0.72;
+            photo.x = 250; photo.y = 280; photo.scale = 0.72;
             photo.opacity = 1; photo.visible = true; photo.fit = 'contain';
             const text = {
               id:newId(),type:'text',text:'PHOTO EXPORT',fontFamily:'DM Sans',fontSize:52,
-              textWidth:440,color:'#151515',opacity:1,scale:1,rotation:0,x:250,y:150,
+              textWidth:440,color:'#151515',opacity:1,scale:1,rotation:0,x:250,y:70,
               letterSpacing:0,lineHeight:1,textAlign:'center',outline:false,outlineWidth:3,
               outlineColor:'#ffffff',shadow:false,shadowBlur:8,shadowOffset:4,shadowColor:'#000000',
               curve:0,highlight:false,highlightPadding:10,highlightRadius:8,
               highlightColor:'#ffffff',highlightOpacity:.85,visible:true,locked:false
             };
             const shape = {
-              id:newId(),type:'shape',shape:'circle',name:'Circle',x:250,y:760,w:150,h:150,
+              id:newId(),type:'shape',shape:'circle',name:'Circle',x:250,y:420,w:150,h:150,
               scale:1,rotation:0,opacity:1,color:'#ff961a',strokeColor:'#ff961a',
               strokeWidth:0,noFill:false,visible:true,locked:false
             };

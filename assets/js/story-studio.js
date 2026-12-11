@@ -1,5 +1,7 @@
 /* Story Studio modular runtime. Inline scripts combined in original document order. */
-const CANVAS_W=500,CANVAS_H=CANVAS_W*16/9;
+/* Square canvas (1:1): the working canvas fills the preview width. Logical
+   coordinates are 500x500; exports are 1400x1400 square PNGs. */
+const CANVAS_W=500,CANVAS_H=500;
 let saved=[];
 try{
   const rawSaved=localStorage.getItem("stickerStudioSaved");
@@ -15,10 +17,23 @@ const $=id=>document.getElementById(id);
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
 function stateJSON(){return JSON.stringify(layers.map(l=>l.type==='image'?({...l,src:undefined}):l))}
 function fullDraftJSON(){return JSON.stringify(layers)}
-function persistDraftNow(){clearTimeout(autosaveTimer);autosaveTimer=null;try{localStorage.setItem("stickerStudioDraft",fullDraftJSON());localStorage.setItem("stickerStudioDraftAt",Date.now())}catch(e){console.warn("Draft save skipped",e)}}
+function persistDraftNow(){clearTimeout(autosaveTimer);autosaveTimer=null;try{localStorage.setItem("stickerStudioDraft",fullDraftJSON());localStorage.setItem("stickerStudioDraftAt",Date.now());localStorage.setItem("stickerStudioDraftCanvasH",String(CANVAS_H))}catch(e){console.warn("Draft save skipped",e)}}
 function saveDraft(){clearTimeout(autosaveTimer);autosaveTimer=setTimeout(persistDraftNow,900)}
 window.addEventListener("pagehide",persistDraftNow);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistDraftNow()});
+/* Migrate a draft saved on the old 9:16 canvas (logical height 500*16/9) to the
+   square 1:1 canvas: scale every vertical measurement so the design keeps its
+   relative layout. Horizontal measurements are unchanged (CANVAS_W is still 500). */
+function migrateDraftCanvas(draft,fromH){
+  const f=CANVAS_H/fromH;
+  if(!f||f===1||!isFinite(f))return draft;
+  draft.forEach(l=>{
+    if(typeof l.y==='number')l.y=l.y*f;
+    if((l.type==='image'||l.type==='shape')&&typeof l.h==='number')l.h=l.h*f;
+    if(l.type==='text'&&typeof l.fontSize==='number')l.fontSize=l.fontSize*f;
+  });
+  return draft;
+}
 function restoreDraftIfAvailable(){
   try{
     const raw=localStorage.getItem("stickerStudioDraft");
@@ -26,6 +41,8 @@ function restoreDraftIfAvailable(){
     const draft=JSON.parse(raw);
     if(!Array.isArray(draft)||!draft.length)return false;
     if(!draft.every(l=>l&&typeof l.id==="string"&&["text","shape","image"].includes(l.type)))return false;
+    const storedH=Number(localStorage.getItem("stickerStudioDraftCanvasH"))||(500*16/9);
+    if(storedH!==CANVAS_H)migrateDraftCanvas(draft,storedH);
     layers=draft.map(l=>({...l}));
     layers.forEach(l=>{
       if(l.type==="image"&&l.assetId&&l.src)assetStore.set(l.assetId,l.src);
@@ -124,7 +141,7 @@ $('stage').addEventListener('pointermove',e=>{
   const dx=e.clientX-drag.ox,dy=e.clientY-drag.oy;
   if(Math.abs(dx)+Math.abs(dy)>3){drag.moved=true;suppressClick=true}
   if(drag.mode==='move'){
-    // Keep image and shape bounds inside the logical 9:16 artboard, not only
+    // Keep image and shape bounds inside the logical 1:1 artboard, not only
     // their centers. Account for scale and rotation so edge drags stay usable.
     const unit=r.width/CANVAS_W;
     let halfX=0,halfY=0;
@@ -684,7 +701,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
      return {open:false,visibleHeight,layoutHeight,covered};
    }
    const stageHeight=Math.max(120,Math.min(280,Math.floor(visibleHeight-170)));/* V88: was 240; the preview shrank to ~135px wide while typing. 280 keeps it readable and stays inside the keyboard test's bounds. */
-   const stageWidth=Math.round(stageHeight*9/16);
+   const stageWidth=Math.round(stageHeight);/* Square canvas: width equals height (1:1). */
    const wrapHeight=stageHeight+10;
    apply(wrap,{
      position:'fixed',top:'0px',left:'0px',right:'0px',
@@ -975,7 +992,7 @@ function closeShapeMenu(){
 })();
 
 
-/* V61: keep every layer aligned with the logical 9:16 canvas when mobile preview scales. */
+/* V61: keep every layer aligned with the logical 1:1 canvas when mobile preview scales. */
 (function(){
   const stage=document.getElementById('stage');
   if(!stage || typeof window.renderEditor!=='function' || typeof ResizeObserver==='undefined')return;
@@ -1110,7 +1127,10 @@ function closeShapeMenu(){
   const viewportHeight=window.visualViewport?.height||window.innerHeight;
   const shortViewport=viewportHeight<=600;
   const top=Math.max(0,headerBottom,editorHeadBottom)+8;
-  const previewHeight=Math.max(shortViewport?220:320,Math.min(shortViewport?300:430,Math.round(viewportHeight*(shortViewport?.42:.5))));/* V88: non-short viewports use 50% of the viewport so the editing preview matches the final size more closely; short viewports keep 42% (220px, the tested compact height). */
+  /* Square canvas: cap the wrap at the height a full-width square needs
+     (stage width + label + padding), otherwise flex/max-height distort it. */
+  const squareWrapHeight=Math.min(window.innerWidth-22,560)-22+40;
+  const previewHeight=Math.min(squareWrapHeight,Math.max(shortViewport?220:320,Math.min(shortViewport?300:430,Math.round(viewportHeight*(shortViewport?.42:.5)))));/* V88: non-short viewports use 50% of the viewport so the editing preview matches the final size more closely; short viewports keep 42% (220px, the tested compact height). */
   stageWrap.style.setProperty('top',`${Math.round(top)}px`,'important');
   stageWrap.style.setProperty('height',`${previewHeight}px`,'important');
   stageWrap.style.setProperty('min-height',`${previewHeight}px`,'important');
@@ -1157,20 +1177,24 @@ function closeShapeMenu(){
     stageWrap.style.setProperty('box-sizing','border-box','important');
     const __v63ViewportHeight=window.visualViewport?.height||window.innerHeight;
     const __v63ShortViewport=__v63ViewportHeight<=600;
-    const __v63PreviewHeight=Math.max(__v63ShortViewport?220:320,Math.min(__v63ShortViewport?300:430,Math.round(__v63ViewportHeight*(__v63ShortViewport?.42:.5))));/* V88: keep in sync with updateFixedPreviewGeometry (50% for non-short, 42% for short); the mismatch between these two was the #337 compact-panel bug. */
+    const __v63SquareWrapHeight=Math.min(window.innerWidth-22,560)-22+40;
+    const __v63PreviewHeight=Math.min(__v63SquareWrapHeight,Math.max(__v63ShortViewport?220:320,Math.min(__v63ShortViewport?300:430,Math.round(__v63ViewportHeight*(__v63ShortViewport?.42:.5)))));/* V88: keep in sync with updateFixedPreviewGeometry (50% for non-short, 42% for short); the mismatch between these two was the #337 compact-panel bug. Square cap as in updateFixedPreviewGeometry. */
     stageWrap.style.setProperty('height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('min-height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('max-height',`${__v63PreviewHeight}px`,'important');
     stageWrap.style.setProperty('padding','10px','important');
     stage.style.setProperty('display','block','important');
-    stage.style.setProperty('flex','0 1 auto','important');
-    stage.style.setProperty('width','auto','important');
-    stage.style.setProperty('height','100%','important');
+    /* flex:0 0 auto: flex-grow stretched the square to the wrap height
+       (346x382 at 390x844). Width is capped by the available height so
+       short viewports fit a smaller square instead of squashing it. */
+    stage.style.setProperty('flex','0 0 auto','important');
+    stage.style.setProperty('width',`min(100%, ${__v63PreviewHeight-40}px)`,'important');
+    stage.style.setProperty('height','auto','important');
     stage.style.setProperty('min-width','0','important');
     stage.style.setProperty('min-height','0','important');
     stage.style.setProperty('max-width','100%','important');
-    stage.style.setProperty('max-height','100%','important');
-    stage.style.setProperty('aspect-ratio','9 / 16','important');
+    stage.style.setProperty('max-height','none','important');
+    stage.style.setProperty('aspect-ratio','1 / 1','important');/* Square canvas: fills the preview width, no side gaps. */
   }else if(stageWrap.dataset.v63FixedPreview==='true'){
     ['position','top','left','right','width','transform','z-index'].forEach(prop=>stageWrap.style.removeProperty(prop));
     document.body.style.removeProperty('--v63-preview-top');
@@ -1179,7 +1203,7 @@ function closeShapeMenu(){
   }
   if(!compactSelectionPreview&&stageWrap.dataset.v63ShapePreview==='true'&&!keyboardOpen){
     ['display','flex-direction','align-items','justify-content','box-sizing','height','min-height','max-height','padding'].forEach(prop=>stageWrap.style.removeProperty(prop));
-    ['display','flex','height','min-height','max-height','aspect-ratio'].forEach(prop=>stage.style.removeProperty(prop));
+    ['display','flex','width','min-width','max-width','height','min-height','max-height','aspect-ratio'].forEach(prop=>stage.style.removeProperty(prop));
     delete stageWrap.dataset.v63ShapePreview;
   }
   document.body.classList.toggle('v63-empty',count===0);
@@ -1326,7 +1350,7 @@ function closeShapeMenu(){
  const stage=document.getElementById('stage');
  const wrap=stage?.parentElement;
  if(!stage||!wrap)return;
- const CANVAS_W=500,CANVAS_H=500*16/9;
+ const CANVAS_W=500,CANVAS_H=500;
  let resizeFrame=0;
  function resizePreview(){
   cancelAnimationFrame(resizeFrame);
@@ -1381,7 +1405,7 @@ function closeShapeMenu(){
 (function(){
  const stage=document.getElementById('stage');
  if(!stage)return;
- const CANVAS_W=500,CANVAS_H=500*16/9;
+ const CANVAS_W=500,CANVAS_H=500;
  const byId=id=>document.getElementById(id);
  function scalePreview(){
   const r=stage.getBoundingClientRect();
