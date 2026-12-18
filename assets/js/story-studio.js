@@ -481,7 +481,7 @@ function hexToRgba(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.spli
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=async()=>{try{if(i.decode)await i.decode()}catch(_){}res(i)};i.onerror=rej;i.src=src})}
 window.exportPNG=async()=>{if(!layers.length){toast('Add something first');return}finishAllContinuousEdits();const status=$('status');if(status)status.textContent='Exporting transparent PNG…';const blob=await renderBlob();const a=document.createElement('a');a.download='story-studio.png';a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('PNG exported · transparent + tightly cropped');if(status)status.textContent='PNG ready to add to your Stories or posts.'}
 window.copyPNG=async()=>{try{finishAllContinuousEdits();const blob=await renderBlob();if(!navigator.clipboard?.write)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Graphic copied')}catch(e){toast('Copy is not supported here. Use Export PNG.')}}
-window.sharePNG=async()=>{try{finishAllContinuousEdits();const blob=await renderBlob();const file=new File([blob],'sticker-studio.png',{type:'image/png'});if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({files:[file],title:'Story Studio'});toast('Shared')}else{await copyPNG()}}catch(e){if(e?.name!=='AbortError')toast('Share is not available here')}}
+window.sharePNG=async()=>{if(!layers.length){toast('Add something first');return}try{finishAllContinuousEdits();const blob=await renderBlob();const file=new File([blob],'story-studio.png',{type:'image/png'});if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({files:[file],title:'Story Studio'});toast('Shared');return}try{if(!navigator.clipboard?.write)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Graphic copied');return}catch(_){}const a=document.createElement('a');a.download='story-studio.png';a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('PNG exported · transparent + tightly cropped')}catch(e){if(e?.name!=='AbortError')toast('Share is not available here')}}
 function toast(t){
  const e=$('toast'),create=$('create'),app=document.querySelector('.app');
  const mobile=!!(window.matchMedia&&window.matchMedia('(max-width:799px)').matches);
@@ -1461,6 +1461,8 @@ function closeShapeMenu(){
   setSection(layersSection,count>0);
   const exportBtn=document.getElementById('exportStoryBtn');
   if(exportBtn)exportBtn.disabled=count===0;
+  const shareBtn=document.getElementById('shareStoryBtn');
+  if(shareBtn)shareBtn.disabled=count===0;
   const close=document.getElementById('v63PanelClose');
   if(close)close.textContent=hasSelection?'Concluir':'Fechar';
    if(close)close.hidden=!showPanel;
@@ -1682,9 +1684,10 @@ function closeShapeMenu(){
  // Keep the PNG copy action beside export and in sync with canvas availability.
  const syncExport=()=>{
   const enabled=typeof layers!=='undefined'&&layers.length>0;
-  const copy=byId('copyStoryBtn'),exp=byId('exportStoryBtn');
+  const copy=byId('copyStoryBtn'),exp=byId('exportStoryBtn'),shr=byId('shareStoryBtn');
   if(copy)copy.disabled=!enabled;
   if(exp)exp.disabled=!enabled;
+  if(shr)shr.disabled=!enabled;
  };
  const originalRender2=window.renderEditor;
  if(typeof originalRender2==='function'&&!originalRender2.__v66copy){
@@ -1744,8 +1747,10 @@ function closeShapeMenu(){
   const has=typeof layers!=='undefined'&&layers.length>0;
   const exp=document.getElementById('exportStoryBtn');
   const copy=document.getElementById('copyStoryBtn');
+  const shr=document.getElementById('shareStoryBtn');
   if(exp)exp.disabled=!has;
   if(copy)copy.disabled=!has;
+  if(shr)shr.disabled=!has;
   const text=typeof selected==='function'?selected():null;
   if(text&&text.type==='text'&&document.activeElement===input)done.hidden=false;
   if(!text||text.type!=='text')done.hidden=true;
@@ -1765,6 +1770,10 @@ function closeShapeMenu(){
   remove.type='button';remove.className='tool';remove.textContent='Remover fundo';
   remove.onclick=()=>window.removeBackground?.();
   row.appendChild(remove);
+  const cut=document.createElement('button');
+  cut.type='button';cut.className='tool';cut.id='stickerizeBtn';cut.textContent='Recorte + contorno';
+  cut.onclick=()=>window.stickerize?.();
+  row.appendChild(cut);
   image.insertBefore(row,image.firstChild.nextSibling);
  }
 })();
