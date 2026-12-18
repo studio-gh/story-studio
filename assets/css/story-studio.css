@@ -4246,3 +4246,29 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 #projects .hero .btn.template-save-btn{background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--line)}
 
 .backup-status{min-height:1.2em;margin-top:12px}
+
+/* Shape/photo manipulation fix: in the compact shape/photo context the stage
+   must keep the format aspect (V84 stretched it with aspect-ratio:auto, so
+   sx!=sy and the selection box drifted from the shape during gestures).
+   Handles keep a fixed on-screen size via counter-scale, anchored at their
+   corner so they stay glued to the selection box at any layer scale. */
+@media(max-width:799px){
+  html body:not(.keyboard-open).v63-context-shape #create.view.active .workspace .stage-wrap #stage.stage,
+  html body:not(.keyboard-open).v63-context-photo #create.view.active .workspace .stage-wrap #stage.stage{
+    width:min(100%,calc((clamp(320px,42vh,430px) - 20px) * var(--fmt-ratio,1)))!important;
+    height:auto!important;aspect-ratio:var(--fmt-aspect,1 / 1)!important;flex:0 0 auto!important;
+  }
+}
+#create .layer.selected .resize-handle{transform-origin:100% 100%!important}
+#create .layer.selected .rotate-handle{transform-origin:50% 100%!important}
+#create .layer.selected .delete{transform-origin:100% 0!important}
+#create .layer.selected .width-handle.left{transform-origin:0 50%!important}
+#create .layer.selected .width-handle.right{transform-origin:100% 50%!important}
+/* Handle offsets are in layer-local px and get multiplied by the layer
+   scale; divide by the scale so the on-screen offset stays constant and
+   the handle never drifts away from the corner as the shape grows. */
+#create .layer.selected .resize-handle{right:calc(-8px / var(--layer-scale,1))!important;bottom:calc(-8px / var(--layer-scale,1))!important}
+#create .layer.selected .rotate-handle{top:calc(-24px / var(--layer-scale,1))!important}
+#create .layer.selected .delete{right:calc(-11px / var(--layer-scale,1))!important;top:calc(-11px / var(--layer-scale,1))!important}
+#create .layer.selected .width-handle.left{left:calc(-6px / var(--layer-scale,1))!important}
+#create .layer.selected .width-handle.right{right:calc(-6px / var(--layer-scale,1))!important}
