@@ -4181,8 +4181,8 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
   html body.v62-curve-editing #create:has(#curveControls) .workspace .stage-wrap #stage.stage,
   html body.v62-curve-editing:has(#curveControls[style*="display: block"]) #create.view.active .workspace .stage-wrap #stage.stage{
     width:auto!important;max-width:100%!important;min-width:0!important;
-    height:calc(100% - 18px)!important;min-height:0!important;
-    max-height:calc(100% - 18px)!important;
+    height:calc(100% - 72px)!important;min-height:0!important;
+    max-height:calc(100% - 72px)!important; /* -72: format bar + preview label inside the pinned wrap */
     aspect-ratio:var(--fmt-aspect,1 / 1)!important;margin:0 auto!important;
     flex:0 0 auto!important;
   }
