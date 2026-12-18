@@ -1,7 +1,45 @@
 /* Story Studio modular runtime. Inline scripts combined in original document order. */
-/* Square canvas (1:1): the working canvas fills the preview width. Logical
-   coordinates are 500x500; exports are 1400x1400 square PNGs. */
-const CANVAS_W=500,CANVAS_H=500;
+/* Canvas formats: logical width is always 500; height follows the format
+   chosen per project (1:1 square default, 4:5 feed, 9:16 story). Switching
+   format never distorts layers: the composition stays anchored to the
+   canvas centre (y shifts by half the height delta, exactly reversible).
+   1:1 keeps the tight-cropped transparent sticker export; 4:5 and 9:16
+   export the full frame at 1400x1750 / 1080x1920. */
+const CANVAS_W=500;
+const FORMATS={'1:1':{h:500,ew:1400,eh:1400},'4:5':{h:625,ew:1400,eh:1750},'9:16':{h:500*16/9,ew:1080,eh:1920}};
+let canvasFormat='1:1',CANVAS_H=FORMATS[canvasFormat].h;
+function validFormat(f){return Object.prototype.hasOwnProperty.call(FORMATS,f)?f:'1:1'}
+function applyFormatUI(){
+  const f=FORMATS[canvasFormat];
+  document.documentElement.style.setProperty('--fmt-ratio',String(CANVAS_W/f.h));
+  document.documentElement.style.setProperty('--fmt-aspect',canvasFormat.replace(':',' / '));
+  const stage=$('stage');if(stage)stage.dataset.format=canvasFormat;
+  document.querySelectorAll('.format-btn').forEach(b=>{
+    const on=b.dataset.format===canvasFormat;
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+  });
+  const dims=$('formatDims');if(dims)dims.textContent=f.ew+'×'+f.eh;
+}
+function setCanvasFormat(fmt,shiftLayers){
+  fmt=validFormat(fmt);
+  const oldH=CANVAS_H,newH=FORMATS[fmt].h;
+  if(shiftLayers&&newH!==oldH)layers.forEach(l=>{if(typeof l.y==='number')l.y+=(newH-oldH)/2});
+  canvasFormat=fmt;CANVAS_H=newH;
+  applyFormatUI();
+}
+window.setFormat=function(fmt){
+  fmt=validFormat(fmt);
+  if(fmt===canvasFormat)return;
+  finishAllContinuousEdits();
+  setCanvasFormat(fmt,true);
+  history=[stateJSON()];historyIndex=0;updateHistoryUI();
+  renderEditor();persistDraftNow();
+  /* Stage width changes with the format; re-render once layout settles so
+     layer positions use the new unit, not the previous format's. */
+  requestAnimationFrame(()=>renderEditor());
+  toast('Formato '+fmt);
+};
+window.getCanvasFormat=()=>canvasFormat;
 let saved=[];
 try{
   const rawSaved=localStorage.getItem("stickerStudioSaved");
@@ -18,15 +56,15 @@ const $=id=>document.getElementById(id);
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
 function stateJSON(){return JSON.stringify(layers.map(l=>l.type==='image'?({...l,src:undefined}):l))}
 function fullDraftJSON(){return JSON.stringify(layers)}
-function persistDraftNow(){clearTimeout(autosaveTimer);autosaveTimer=null;try{localStorage.setItem("stickerStudioDraft",fullDraftJSON());localStorage.setItem("stickerStudioDraftAt",Date.now());localStorage.setItem("stickerStudioDraftCanvasH",String(CANVAS_H))}catch(e){console.warn("Draft save skipped",e)}syncActiveProject()}
+function persistDraftNow(){clearTimeout(autosaveTimer);autosaveTimer=null;try{localStorage.setItem("stickerStudioDraft",fullDraftJSON());localStorage.setItem("stickerStudioDraftAt",Date.now());localStorage.setItem("stickerStudioDraftCanvasH",String(CANVAS_H));localStorage.setItem("stickerStudioDraftFormat",canvasFormat)}catch(e){console.warn("Draft save skipped",e)}syncActiveProject()}
 function saveDraft(){clearTimeout(autosaveTimer);autosaveTimer=setTimeout(persistDraftNow,900)}
 window.addEventListener("pagehide",persistDraftNow);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistDraftNow()});
 /* Migrate a draft saved on the old 9:16 canvas (logical height 500*16/9) to the
    square 1:1 canvas: scale every vertical measurement so the design keeps its
    relative layout. Horizontal measurements are unchanged (CANVAS_W is still 500). */
-function migrateDraftCanvas(draft,fromH){
-  const f=CANVAS_H/fromH;
+function migrateDraftCanvas(draft,fromH,toH){
+  const f=(toH||500)/fromH;
   if(!f||f===1||!isFinite(f))return draft;
   draft.forEach(l=>{
     if(typeof l.y==='number')l.y=l.y*f;
@@ -42,8 +80,14 @@ function restoreDraftIfAvailable(){
     const draft=JSON.parse(raw);
     if(!Array.isArray(draft)||!draft.length)return false;
     if(!draft.every(l=>l&&typeof l.id==="string"&&["text","shape","image"].includes(l.type)))return false;
-    const storedH=Number(localStorage.getItem("stickerStudioDraftCanvasH"))||(500*16/9);
-    if(storedH!==CANVAS_H)migrateDraftCanvas(draft,storedH);
+    const storedFormat=localStorage.getItem("stickerStudioDraftFormat");
+    if(storedFormat&&FORMATS[storedFormat])setCanvasFormat(storedFormat,false);
+    else{
+      /* Legacy draft (pre-formats): old 9:16 logical height migrates to 1:1. */
+      const storedH=Number(localStorage.getItem("stickerStudioDraftCanvasH"))||(500*16/9);
+      if(storedH!==500)migrateDraftCanvas(draft,storedH,500);
+      setCanvasFormat('1:1',false);
+    }
     layers=draft.map(l=>({...l}));
     layers.forEach(l=>{
       if(l.type==="image"&&l.assetId&&l.src)assetStore.set(l.assetId,l.src);
@@ -112,6 +156,7 @@ function syncActiveProject(){
   const p=activeProject();if(!p)return;
   p.layers=projectLayersSnapshot();
   p.canvasH=CANVAS_H;
+  p.format=canvasFormat;
   p.updatedAt=Date.now();
   saveProjects();
   p.layers.forEach(l=>{if(l.type==="image"&&l.assetId&&assetStore.has(l.assetId))idbPutAsset(l.assetId,assetStore.get(l.assetId))});
@@ -123,7 +168,7 @@ function defaultProjectName(){
 }
 function createProjectRecord(name,projectLayers){
   const now=Date.now();
-  return {id:"p"+now+Math.random().toString(16).slice(2),name:name||defaultProjectName(),createdAt:now,updatedAt:now,canvasH:CANVAS_H,layers:projectLayers||[]};
+  return {id:"p"+now+Math.random().toString(16).slice(2),name:name||defaultProjectName(),createdAt:now,updatedAt:now,canvasH:CANVAS_H,format:canvasFormat,layers:projectLayers||[]};
 }
 async function resolveProjectLayers(p){
   const out=[];
@@ -135,13 +180,14 @@ async function resolveProjectLayers(p){
     }
     out.push(l);
   }
-  if(p.canvasH&&p.canvasH!==CANVAS_H)migrateDraftCanvas(out,p.canvasH);
+  if(!p.format&&p.canvasH&&p.canvasH!==500)migrateDraftCanvas(out,p.canvasH,500); /* legacy project: 1:1 */
   return out;
 }
 async function openProjectById(id,announce=true){
   const p=projects.find(x=>x.id===id);if(!p)return false;
   finishAllContinuousEdits();persistDraftNow();
   layers=await resolveProjectLayers(p);
+  setCanvasFormat(validFormat(p.format),false);
   activeProjectId=p.id;
   selectedId=layers.length?layers[layers.length-1].id:null;
   history=[stateJSON()];historyIndex=0;
@@ -183,6 +229,7 @@ window.duplicateProject=async id=>{
   }
   const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
   const copy=createProjectRecord(p.name+(pt?" (cópia)":" (copy)"),copyLayers);
+  copy.format=validFormat(p.format);copy.canvasH=FORMATS[copy.format].h;
   projects.unshift(copy);saveProjects();renderProjects();toast(copy.name);
 };
 window.deleteProject=async id=>{
@@ -198,6 +245,7 @@ window.deleteProject=async id=>{
     if(!projects.length)projects.push(createProjectRecord(null,[]));
     activeProjectId=projects[0].id;
     layers=await resolveProjectLayers(projects[0]);
+    setCanvasFormat(validFormat(projects[0].format),false);
     selectedId=layers.length?layers[layers.length-1].id:null;
     history=[stateJSON()];historyIndex=0;
     renderEditor();updateHistoryUI();
@@ -219,7 +267,7 @@ function renderProjects(){
       <div class="project-info">
         <strong class="project-name" title="${esc(p.name)}">${esc(p.name)}</strong>
         ${active?`<span class="project-badge">${pt?"Ativo":"Active"}</span>`:""}
-        <small>${count} ${pt?(count===1?"camada":"camadas"):(count===1?"layer":"layers")} · ${pt?"editado":"edited"} ${esc(formatProjectDate(p.updatedAt))}</small>
+        <small>${validFormat(p.format)} · ${count} ${pt?(count===1?"camada":"camadas"):(count===1?"layer":"layers")} · ${pt?"editado":"edited"} ${esc(formatProjectDate(p.updatedAt))}</small>
       </div>
       <div class="project-actions">
         <button class="remix-btn" onclick="openProject('${p.id}')">${pt?"Abrir":"Open"}</button>
@@ -260,6 +308,7 @@ async function initProjects(recoveredDraft){
        hit the localStorage quota): restore the active project from
        the library + IndexedDB instead. */
     layers=await resolveProjectLayers(p);
+    setCanvasFormat(validFormat(p.format),false);
     selectedId=layers.length?layers[layers.length-1].id:null;
     history=[stateJSON()];historyIndex=0;
     renderEditor();updateHistoryUI();
@@ -456,8 +505,9 @@ window.stickerize=async()=>{const l=selected();if(!l||l.type!=='image'){toast('S
 function setProgress(n){$('progress').style.width=n+'%'}
 window.newCanvas=()=>{finishAllContinuousEdits();if(!layers.length)return;if(projectsReady){window.createProject();return}commitHistory();layers=[];selectedId=null;renderEditor();commitHistory();localStorage.removeItem('stickerStudioDraft');toast('New design')}
 window.saveComposition=()=>{const data={layers:layers.map(l=>({...l}))};saved=[{id:'comp'+Date.now(),text:'Composition',cat:'Created',color:'#151515',style:'clean',data},...saved];localStorage.setItem('stickerStudioSaved',JSON.stringify(saved));toast('Composition saved')}
-async function renderBlob(){const base=1400,baseH=Math.round(base*CANVAS_H/CANVAS_W),c=document.createElement('canvas');c.width=base;c.height=baseH;const ctx=c.getContext('2d',{alpha:true});ctx.clearRect(0,0,base,baseH);for(const l of layers){if(l.visible===false)continue;ctx.save();ctx.globalAlpha=l.opacity;ctx.translate(l.x*(base/CANVAS_W),l.y*(base/CANVAS_W));ctx.rotate(l.rotation*Math.PI/180);ctx.scale(l.scale*(base/CANVAS_W),l.scale*(base/CANVAS_W));if(l.type==='text'){drawTextCanvas(ctx,l)}else if(l.type==='shape'){await drawShapeCanvas(ctx,l)}else{try{const img=await loadImg(l.src);drawImageCanvas(ctx,l,img)}catch(e){console.warn('Could not render image layer',e)}}ctx.restore()}const pad=2;const px=ctx.getImageData(0,0,base,baseH).data;let minX=base,minY=baseH,maxX=-1,maxY=-1;for(let y=0;y<baseH;y++){for(let x=0;x<base;x++){if(px[(y*base+x)*4+3]>8){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}}if(maxX<0)return new Blob();minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(base-1,maxX+pad);maxY=Math.min(baseH-1,maxY+pad);const out=document.createElement('canvas');out.width=maxX-minX+1;out.height=maxY-minY+1;out.getContext('2d').drawImage(c,minX,minY,out.width,out.height,0,0,out.width,out.height);return await new Promise(r=>out.toBlob(r,'image/png'))}
+async function renderBlob(opts){const fmt=FORMATS[canvasFormat],fullFrame=!!(opts&&opts.fullFrame)||canvasFormat!=='1:1';const base=fullFrame?fmt.ew:1400,baseH=fullFrame?fmt.eh:Math.round(base*CANVAS_H/CANVAS_W),c=document.createElement('canvas');c.width=base;c.height=baseH;const ctx=c.getContext('2d',{alpha:true});ctx.clearRect(0,0,base,baseH);for(const l of layers){if(l.visible===false)continue;ctx.save();ctx.globalAlpha=l.opacity;ctx.translate(l.x*(base/CANVAS_W),l.y*(base/CANVAS_W));ctx.rotate(l.rotation*Math.PI/180);ctx.scale(l.scale*(base/CANVAS_W),l.scale*(base/CANVAS_W));if(l.type==='text'){drawTextCanvas(ctx,l)}else if(l.type==='shape'){await drawShapeCanvas(ctx,l)}else{try{const img=await loadImg(l.src);drawImageCanvas(ctx,l,img)}catch(e){console.warn('Could not render image layer',e)}}ctx.restore()}if(fullFrame)return await new Promise(r=>c.toBlob(r,'image/png'));const pad=2;const px=ctx.getImageData(0,0,base,baseH).data;let minX=base,minY=baseH,maxX=-1,maxY=-1;for(let y=0;y<baseH;y++){for(let x=0;x<base;x++){if(px[(y*base+x)*4+3]>8){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}}if(maxX<0)return new Blob();minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(base-1,maxX+pad);maxY=Math.min(baseH-1,maxY+pad);const out=document.createElement('canvas');out.width=maxX-minX+1;out.height=maxY-minY+1;out.getContext('2d').drawImage(c,minX,minY,out.width,out.height,0,0,out.width,out.height);return await new Promise(r=>out.toBlob(r,'image/png'))}
 
+window.renderBlob=renderBlob;
 async function drawShapeCanvas(ctx,l){const w=l.w||150,h=l.h||150;
  // Draw the same SVG the editor preview shows. The old canvas approximations
  // ignored the SVG insets (e.g. the circle is r=45 in a 100-unit viewBox),
@@ -479,7 +529,7 @@ function drawImageCanvas(ctx,l,img){const iw=img.naturalWidth||img.width,ih=img.
 function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function hexToRgba(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.split('').map(x=>x+x).join('');const n=parseInt(hex,16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`}
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=async()=>{try{if(i.decode)await i.decode()}catch(_){}res(i)};i.onerror=rej;i.src=src})}
-window.exportPNG=async()=>{if(!layers.length){toast('Add something first');return}finishAllContinuousEdits();const status=$('status');if(status)status.textContent='Exporting transparent PNG…';const blob=await renderBlob();const a=document.createElement('a');a.download='story-studio.png';a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('PNG exported · transparent + tightly cropped');if(status)status.textContent='PNG ready to add to your Stories or posts.'}
+window.exportPNG=async()=>{if(!layers.length){toast('Add something first');return}finishAllContinuousEdits();const status=$('status');if(status)status.textContent='Exporting transparent PNG…';const blob=await renderBlob();const a=document.createElement('a');a.download='story-studio.png';a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast(canvasFormat==='1:1'?'PNG exported · transparent + tightly cropped':'PNG '+canvasFormat+' exportado · '+FORMATS[canvasFormat].ew+'×'+FORMATS[canvasFormat].eh);if(status)status.textContent='PNG ready to add to your Stories or posts.'}
 window.copyPNG=async()=>{try{finishAllContinuousEdits();const blob=await renderBlob();if(!navigator.clipboard?.write)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Graphic copied')}catch(e){toast('Copy is not supported here. Use Export PNG.')}}
 window.sharePNG=async()=>{if(!layers.length){toast('Add something first');return}try{finishAllContinuousEdits();const blob=await renderBlob();const file=new File([blob],'story-studio.png',{type:'image/png'});if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({files:[file],title:'Story Studio'});toast('Shared');return}try{if(!navigator.clipboard?.write)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Graphic copied');return}catch(_){}const a=document.createElement('a');a.download='story-studio.png';a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('PNG exported · transparent + tightly cropped')}catch(e){if(e?.name!=='AbortError')toast('Share is not available here')}}
 function toast(t){
@@ -549,7 +599,9 @@ wireColors();
 try{
   // Recover the autosaved working draft when one exists; otherwise start clean.
   // Image data URLs are restored to the asset map so undo/redo remains safe after reload.
+  applyFormatUI();
   const recoveredDraft=restoreDraftIfAvailable();
+  applyFormatUI();
   if(!recoveredDraft){layers=[];selectedId=null;}
   renderEditor();
   if(recoveredDraft)updateHistoryUI();
@@ -622,6 +674,7 @@ const dict={
 "+ Photo":"+ Foto",
 "Export PNG":"Exportar PNG",
 "Preview":"Prévia",
+"Format":"Formato",
 "Quick tools":"Ferramentas rápidas",
 "Paste image":"Colar imagem",
 "Remove background":"Remover fundo",
@@ -929,7 +982,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
      return {open:false,visibleHeight,layoutHeight,covered};
    }
    const stageHeight=Math.max(120,Math.min(280,Math.floor(visibleHeight-170)));/* V88: was 240; the preview shrank to ~135px wide while typing. 280 keeps it readable and stays inside the keyboard test's bounds. */
-   const stageWidth=Math.round(stageHeight);/* Square canvas: width equals height (1:1). */
+   const fmtRatio=(typeof CANVAS_H==='number'&&CANVAS_H>0)?500/CANVAS_H:1;
+   const stageWidth=Math.round(stageHeight*fmtRatio);/* Format-aware: 1:1 square, narrower for 4:5/9:16, same height bound. */
    const wrapHeight=stageHeight+10;
    apply(wrap,{
      position:'fixed',top:'0px',left:'0px',right:'0px',
@@ -941,7 +995,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
      border:'0px', 'border-bottom':'1px solid #ded8cd'
    });
    apply(stage,{
-     display:'block',position:'relative',flex:'0 0 '+stageHeight+'px',
+     display:'block',position:'relative',flex:'0 0 '+stageWidth+'px',
      width:stageWidth+'px','min-width':stageWidth+'px','max-width':stageWidth+'px',
      height:stageHeight+'px','min-height':stageHeight+'px','max-height':stageHeight+'px',
      'aspect-ratio':'auto',margin:'0 auto',overflow:'hidden','box-sizing':'border-box'
@@ -1416,13 +1470,13 @@ function closeShapeMenu(){
        (346x382 at 390x844). Width is capped by the available height so
        short viewports fit a smaller square instead of squashing it. */
     stage.style.setProperty('flex','0 0 auto','important');
-    stage.style.setProperty('width',`min(100%, ${__v63PreviewHeight-40}px)`,'important');
+    stage.style.setProperty('width',`min(100%, ${Math.round((__v63PreviewHeight-105)*((typeof CANVAS_H==='number'&&CANVAS_H>0)?500/CANVAS_H:1)) /* -105: format bar + preview label + padding inside the fixed wrap */}px)`,'important');
     stage.style.setProperty('height','auto','important');
     stage.style.setProperty('min-width','0','important');
     stage.style.setProperty('min-height','0','important');
     stage.style.setProperty('max-width','100%','important');
     stage.style.setProperty('max-height','none','important');
-    stage.style.setProperty('aspect-ratio','1 / 1','important');/* Square canvas: fills the preview width, no side gaps. */
+    stage.style.setProperty('aspect-ratio',(typeof canvasFormat==='string'?canvasFormat.replace(':',' / '):'1 / 1'),'important');/* Format canvas: fills the preview width, no side gaps. */
   }else if(stageWrap.dataset.v63FixedPreview==='true'){
     ['position','top','left','right','width','transform','z-index'].forEach(prop=>stageWrap.style.removeProperty(prop));
     document.body.style.removeProperty('--v63-preview-top');
@@ -1580,7 +1634,7 @@ function closeShapeMenu(){
  const stage=document.getElementById('stage');
  const wrap=stage?.parentElement;
  if(!stage||!wrap)return;
- const CANVAS_W=500,CANVAS_H=500;
+ const CANVAS_W=500; /* CANVAS_H is the outer format height (500/625/888.9) */
  let resizeFrame=0;
  function resizePreview(){
   cancelAnimationFrame(resizeFrame);
@@ -1635,7 +1689,7 @@ function closeShapeMenu(){
 (function(){
  const stage=document.getElementById('stage');
  if(!stage)return;
- const CANVAS_W=500,CANVAS_H=500;
+ const CANVAS_W=500; /* CANVAS_H is the outer format height (500/625/888.9) */
  const byId=id=>document.getElementById(id);
  function scalePreview(){
   const r=stage.getBoundingClientRect();
