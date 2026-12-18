@@ -4244,3 +4244,5 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 .templates-head .sub{color:var(--muted)}
 .template-badge{background:var(--paper);color:var(--muted);border:1px solid var(--line)}
 #projects .hero .btn.template-save-btn{background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--line)}
+
+.backup-status{min-height:1.2em;margin-top:12px}

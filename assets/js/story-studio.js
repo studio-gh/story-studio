@@ -465,6 +465,149 @@ function renderTemplates(){
 }
 window.renderTemplates=renderTemplates;
 
+/* ---- Backup export/import ----
+   One portable JSON file (versioned) with projects, templates, saved
+   designs and photo assets embedded as data URLs, so the library does
+   not live only in this browser. Import merges: nothing existing is
+   deleted, imported records get fresh ids on conflict and photo assets
+   are rewritten into IndexedDB under fresh assetIds. Invalid files are
+   rejected before anything changes. */
+const BACKUP_VERSION=1;
+function backupStatus(msg){const el=$("backupStatus");if(el)el.textContent=msg}
+async function collectBackupAssets(){
+  const assets={};
+  const records=[...projects,...templates];
+  for(const rec of records){
+    for(const l of (rec.layers||[])){
+      if(l.type!=="image"||!l.assetId||assets[l.assetId])continue;
+      const src=l.src||assetStore.get(l.assetId)||await idbGetAsset(l.assetId);
+      if(src)assets[l.assetId]=src;
+    }
+  }
+  return assets;
+}
+window.exportBackup=async()=>{
+  finishAllContinuousEdits();persistDraftNow();
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  try{
+    const backup={
+      app:"story-studio",kind:"backup",version:BACKUP_VERSION,
+      exportedAt:new Date().toISOString(),
+      projects,templates,saved,
+      assets:await collectBackupAssets()
+    };
+    const text=JSON.stringify(backup);
+    const blob=new Blob([text],{type:"application/json"});
+    const d=new Date(),pad=n=>String(n).padStart(2,"0");
+    const name=`story-studio-backup-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
+    const a=document.createElement("a");
+    a.download=name;a.href=URL.createObjectURL(blob);a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    const mb=(blob.size/1048576).toFixed(blob.size>1048576?1:2);
+    backupStatus(pt?`Backup exportado: ${projects.length} projeto(s), ${templates.length} template(s), ${mb} MB. Guarde o arquivo onde quiser.`:`Backup exported: ${projects.length} project(s), ${templates.length} template(s), ${mb} MB.`);
+    toast(pt?"Backup exportado":"Backup exported");
+    return backup;
+  }catch(e){
+    console.error(e);
+    backupStatus(pt?"Não consegui exportar o backup. Tente de novo.":"Could not export the backup.");
+    toast(pt?"Falha ao exportar backup":"Backup export failed");
+    return null;
+  }
+};
+function validBackupRecord(r){
+  return r&&typeof r.id==="string"&&typeof r.name==="string"&&Array.isArray(r.layers)&&
+    r.layers.every(l=>l&&typeof l.id==="string"&&["text","shape","image"].includes(l.type));
+}
+function parseBackup(text){
+  const data=JSON.parse(text);
+  if(!data||data.app!=="story-studio"||data.kind!=="backup")throw new Error("not-a-backup");
+  if(typeof data.version!=="number"||data.version>BACKUP_VERSION)throw new Error("version");
+  const projectsIn=Array.isArray(data.projects)?data.projects:null;
+  const templatesIn=Array.isArray(data.templates)?data.templates:null;
+  if(!projectsIn||!templatesIn)throw new Error("shape");
+  if(!projectsIn.every(validBackupRecord)||!templatesIn.every(validBackupRecord))throw new Error("records");
+  const savedIn=Array.isArray(data.saved)?data.saved.filter(x=>x&&typeof x.id==="string"):[];
+  const assetsIn=(data.assets&&typeof data.assets==="object"&&!Array.isArray(data.assets))?data.assets:{};
+  for(const v of Object.values(assetsIn))if(typeof v!=="string"||!v.startsWith("data:"))throw new Error("assets");
+  return {exportedAt:data.exportedAt||null,projects:projectsIn,templates:templatesIn,saved:savedIn,assets:assetsIn};
+}
+async function importRecordLayers(rec,assets){
+  const out=[];
+  for(const raw of rec.layers){
+    const l={...raw,id:newId()};
+    if(l.type==="image"){
+      const src=l.src||(raw.assetId?assets[raw.assetId]:"")||"";
+      delete l.src;
+      l.assetId=newId();
+      if(src){assetStore.set(l.assetId,src);await idbPutAsset(l.assetId,src);if(assetDbFailed)l.src=src}
+    }
+    out.push(l);
+  }
+  return out;
+}
+window.importBackupFile=async input=>{
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const file=input&&input.files&&input.files[0];
+  if(input)input.value="";
+  if(!file)return false;
+  let data;
+  try{
+    data=parseBackup(await file.text());
+  }catch(e){
+    backupStatus(pt?"Arquivo inválido: não é um backup do Story Studio (ou está corrompido). Nada foi alterado.":"Invalid file: not a Story Studio backup. Nothing changed.");
+    toast(pt?"Backup inválido":"Invalid backup");
+    return false;
+  }
+  const when=data.exportedAt?new Date(data.exportedAt):null;
+  const whenText=when&&!isNaN(when)?when.toLocaleDateString(pt?"pt-BR":"en-US"):"";
+  const preview=pt
+    ?`Backup${whenText?" de "+whenText:""}: ${data.projects.length} projeto(s), ${data.templates.length} template(s), ${data.saved.length} salvo(s).\n\nImportar mesclando com o que já existe? Nada será apagado.`
+    :`Backup${whenText?" from "+whenText:""}: ${data.projects.length} project(s), ${data.templates.length} template(s), ${data.saved.length} saved.\n\nMerge into the current library? Nothing will be deleted.`;
+  if(!confirm(preview)){
+    backupStatus(pt?"Importação cancelada. Nada foi alterado.":"Import cancelled. Nothing changed.");
+    return false;
+  }
+  try{
+    finishAllContinuousEdits();persistDraftNow();
+    const usedProjectIds=new Set(projects.map(p=>p.id));
+    for(const rec of data.projects){
+      const layersIn=await importRecordLayers(rec,data.assets);
+      const id=usedProjectIds.has(rec.id)?"p"+Date.now()+Math.random().toString(16).slice(2):rec.id;
+      usedProjectIds.add(id);
+      projects.push({...rec,id,format:validFormat(rec.format),canvasH:FORMATS[validFormat(rec.format)].h,layers:layersIn});
+    }
+    const usedTemplateIds=new Set(templates.map(t=>t.id));
+    for(const rec of data.templates){
+      const layersIn=await importRecordLayers(rec,data.assets);
+      const id=usedTemplateIds.has(rec.id)?"t"+Date.now()+Math.random().toString(16).slice(2):rec.id;
+      usedTemplateIds.add(id);
+      templates.push({...rec,id,format:validFormat(rec.format),canvasH:FORMATS[validFormat(rec.format)].h,layers:layersIn});
+    }
+    const usedSavedIds=new Set(saved.map(x=>x.id));
+    for(const item of data.saved){
+      const copy=JSON.parse(JSON.stringify(item));
+      if(usedSavedIds.has(copy.id))copy.id="comp"+Date.now()+Math.random().toString(16).slice(2);
+      usedSavedIds.add(copy.id);
+      const compLayers=copy.data&&Array.isArray(copy.data.layers)?copy.data.layers:[];
+      for(const l of compLayers){
+        if(l&&l.type==="image"&&l.src){l.assetId=newId();assetStore.set(l.assetId,l.src);await idbPutAsset(l.assetId,l.src)}
+      }
+      saved.push(copy);
+    }
+    saveProjects();saveTemplates();
+    try{localStorage.setItem("stickerStudioSaved",JSON.stringify(saved))}catch(e){console.warn("Saved import persist skipped",e)}
+    renderProjects();renderTemplates();renderSaved();
+    backupStatus(pt?`Backup importado: ${data.projects.length} projeto(s) e ${data.templates.length} template(s) adicionados.`:`Backup imported: ${data.projects.length} project(s) and ${data.templates.length} template(s) added.`);
+    toast(pt?"Backup importado":"Backup imported");
+    return true;
+  }catch(e){
+    console.error(e);
+    backupStatus(pt?"Falha ao importar o backup. Confira o arquivo e tente de novo.":"Backup import failed.");
+    toast(pt?"Falha ao importar backup":"Backup import failed");
+    return false;
+  }
+};
+
 function commitHistory(){const snap=stateJSON();if(history[historyIndex]===snap){updateHistoryUI();saveDraft();return}history=history.slice(0,historyIndex+1);history.push(snap);historyIndex=history.length-1;updateHistoryUI();saveDraft()}
 function updateHistoryUI(){if($('undoBtn'))$('undoBtn').disabled=historyIndex<=0;if($('redoBtn'))$('redoBtn').disabled=historyIndex>=history.length-1}
 function restoreState(s){layers=JSON.parse(s).map(l=>{if(l.type==='image'&&!l.src&&l.assetId)l.src=assetStore.get(l.assetId)||'';return l});selectedId=layers.length?layers[layers.length-1].id:null;renderEditor();updateHistoryUI();saveDraft()}

@@ -246,6 +246,7 @@
 <section id="projects" class="view">
 <div class="hero" style="padding-bottom:24px"><div class="eyebrow">Your library</div><h2>Your projects.</h2><p class="sub">Projects saved on this device. Open one to keep editing where you left off.</p><div class="actions"><button class="btn" onclick="createProject()">New project ＋</button><button class="btn template-save-btn" onclick="saveAsTemplate()">Salvar projeto atual como template</button></div></div><div id="projectsGrid" class="grid projects-grid"></div>
 <div class="templates-head"><div class="eyebrow">Templates</div><h2>Comece de um template.</h2><p class="sub">Um toque em Usar template cria um projeto novo, sem alterar o template. Os templates base são só ponto de partida: ajuste e salve os seus por cima.</p></div><div id="templatesGrid" class="grid projects-grid templates-grid"></div>
+<div class="templates-head backup-head"><div class="eyebrow">Backup</div><h2>Leve seus projetos com você.</h2><p class="sub">Exporte um arquivo único com projetos, templates e fotos, guarde onde quiser e importe em outro aparelho. Importar mescla com o que já existe, nada é apagado.</p><div class="actions backup-actions"><button class="btn" onclick="exportBackup()">Exportar backup</button><button class="btn alt" onclick="document.getElementById('backupFile').click()">Importar backup</button><input id="backupFile" type="file" accept="application/json,.json" hidden onchange="importBackupFile(this)"></div><p id="backupStatus" class="sub backup-status" role="status"></p></div>
 </section>
 
 <section id="saved" class="view">
