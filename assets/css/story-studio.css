@@ -4222,8 +4222,9 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 .project-btn{border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:8px 12px;font-size:12px;font-weight:900;color:var(--ink)}
 .project-delete{color:#b3261e}
 
-/* Share reachable on mobile: 6 editor actions in 2 roomy rows. */
+/* Share reachable on mobile: 6 editor actions in one row, columns sized to labels
+   (a second row would slide under the fixed preview). */
 @media(max-width:799px){
- #create .editor-head .editor-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%!important}
- #create .editor-head .editor-actions button{font-size:11px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+ #create .editor-head .editor-actions{display:grid!important;grid-template-columns:30px 30px minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr) minmax(0,1.25fr)!important;width:100%!important;gap:5px!important}
+ #create .editor-head .editor-actions button.small-btn{font-size:10px!important;line-height:1.1!important;white-space:normal!important;overflow:hidden!important;padding:6px 2px!important}
 }
