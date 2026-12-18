@@ -4172,9 +4172,9 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
   }
   html body #create.view.active .workspace .stage-wrap #stage.stage,
   html body:not(.keyboard-open):has(#textValue:focus) #create.view.active .workspace .stage-wrap #stage.stage{
-    width:100%!important;max-width:100%!important;min-width:0!important;
+    width:min(100%,calc(58vh * var(--fmt-ratio,1)))!important;max-width:100%!important;min-width:0!important;
     height:auto!important;min-height:0!important;max-height:none!important;
-    aspect-ratio:1/1!important;margin:0 auto!important;
+    aspect-ratio:var(--fmt-aspect,1 / 1)!important;margin:0 auto!important;
     flex:0 0 auto!important;
   }
   html body.v63-context-text:not(.keyboard-open) #create.view.active .workspace .stage-wrap #stage.stage,
@@ -4183,13 +4183,13 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     width:auto!important;max-width:100%!important;min-width:0!important;
     height:calc(100% - 18px)!important;min-height:0!important;
     max-height:calc(100% - 18px)!important;
-    aspect-ratio:1/1!important;margin:0 auto!important;
+    aspect-ratio:var(--fmt-aspect,1 / 1)!important;margin:0 auto!important;
     flex:0 0 auto!important;
   }
   html body.keyboard-open #create.view.active .workspace .stage-wrap #stage.stage{
     width:auto!important;max-width:100%!important;min-width:0!important;
     height:100%!important;min-height:0!important;max-height:100%!important;
-    aspect-ratio:1/1!important;margin:0 auto!important;
+    aspect-ratio:var(--fmt-aspect,1 / 1)!important;margin:0 auto!important;
     flex:0 1 auto!important;
   }
 }
@@ -4198,9 +4198,9 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     height:auto!important;min-height:0!important;max-height:none!important;
   }
   html body #create.view.active .workspace .stage-wrap #stage.stage{
-    width:100%!important;max-width:100%!important;min-width:0!important;
+    width:min(100%,calc(78vh * var(--fmt-ratio,1)))!important;max-width:100%!important;min-width:0!important;
     height:auto!important;min-height:0!important;max-height:none!important;
-    aspect-ratio:1/1!important;margin:0 auto!important;
+    aspect-ratio:var(--fmt-aspect,1 / 1)!important;margin:0 auto!important;
     flex:0 0 auto!important;
   }
 }
@@ -4228,3 +4228,10 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
  #create .editor-head .editor-actions{display:grid!important;grid-template-columns:30px 30px minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr) minmax(0,1.25fr)!important;width:100%!important;gap:5px!important}
  #create .editor-head .editor-actions button.small-btn{font-size:10px!important;line-height:1.1!important;white-space:normal!important;overflow:hidden!important;padding:6px 2px!important}
 }
+
+/* Canvas format selector (1:1 / 4:5 / 9:16) */
+.format-bar{display:flex;align-items:center;gap:6px;width:min(100%,380px);margin:0 auto 8px;padding:0 3px;box-sizing:border-box}
+.format-label{font-size:10px;text-transform:uppercase;letter-spacing:.13em;font-weight:900;color:var(--muted)}
+.format-btn{border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:6px 12px;font-size:12px;font-weight:900;color:var(--ink);cursor:pointer}
+.format-btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.format-dims{margin-left:auto;font-size:11px;font-weight:800;color:var(--muted)}
