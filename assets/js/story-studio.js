@@ -239,7 +239,7 @@ window.deleteProject=async id=>{
   const wasActive=id===activeProjectId;
   const assetIds=(p.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId);
   projects=projects.filter(x=>x.id!==id);
-  const stillUsed=new Set(projects.flatMap(x=>(x.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId)));
+  const stillUsed=new Set([...projects,...templates].flatMap(x=>(x.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId)));
   assetIds.forEach(a=>{if(!stillUsed.has(a))idbDeleteAsset(a)});
   if(wasActive){
     if(!projects.length)projects.push(createProjectRecord(null,[]));
@@ -296,7 +296,7 @@ async function initProjects(recoveredDraft){
     projects=[p];activeProjectId=p.id;
     projectsReady=true;saveProjects();
     p.layers.forEach(l=>{if(l.type==="image"&&l.assetId&&assetStore.has(l.assetId))idbPutAsset(l.assetId,assetStore.get(l.assetId))});
-    renderProjects();
+    renderProjects();loadTemplates();
     return;
   }
   if(!projects.some(p=>p.id===activeProjectId))activeProjectId=[...projects].sort((a,b)=>b.updatedAt-a.updatedAt)[0].id;
@@ -317,8 +317,153 @@ async function initProjects(recoveredDraft){
     /* Draft mirror is current: fold it back into the active project. */
     syncActiveProject();
   }
-  saveProjects();renderProjects();
+  saveProjects();renderProjects();loadTemplates();
 }
+
+/* ---- Templates ----
+   Same record shape as projects (name, format, layers without image
+   src; photos in IndexedDB). "Usar template" clones layers and assets
+   into a brand-new project, so editing the project never touches the
+   template. Base templates are seeded once (flag in localStorage) so
+   deleting one does not resurrect it; they are starting points built
+   only from registered brand tokens, meant to be adjusted and saved
+   over with "Salvar como template". */
+const TEMPLATES_KEY="storyStudioTemplates",TEMPLATES_SEEDED_KEY="storyStudioTemplatesSeeded";
+let templates=[];
+function tplText(text,x,y,fontSize,color,fontFamily,extra){
+  return {id:newId(),type:"text",text,fontFamily:fontFamily||"DM Sans",fontSize:fontSize||54,textWidth:400,color:color||"#2C2C2C",opacity:1,scale:1,rotation:0,x,y,letterSpacing:0,lineHeight:1.05,textAlign:"center",outline:false,outlineWidth:3,outlineColor:"#ffffff",shadow:false,shadowBlur:8,shadowOffset:4,shadowColor:"#000000",curve:0,highlight:false,highlightPadding:10,highlightRadius:8,highlightColor:"#ffffff",highlightOpacity:.85,visible:true,locked:false,...(extra||{})};
+}
+function tplRect(x,y,w,h,color){
+  return {id:newId(),type:"shape",shape:"rectangle",name:"Rectangle",x,y,w,h,scale:1,rotation:0,opacity:1,color,strokeColor:color,strokeWidth:0,noFill:false,visible:true,locked:false};
+}
+function baseTemplates(){
+  const now=Date.now();
+  const mk=(name,format,layers)=>({id:"t"+now+Math.random().toString(16).slice(2),name,base:true,createdAt:now,updatedAt:now,canvasH:FORMATS[format].h,format,layers});
+  const studioGH=(format)=>{
+    const H=FORMATS[format].h,cy=H/2;
+    return [
+      tplRect(250,cy,500,H,"#FFFCF4"),
+      tplRect(250,cy-150,64,8,"#F99A16"),
+      tplText("STUDIO GH",250,cy-112,20,"#2C2C2C","Space Mono",{letterSpacing:4}),
+      tplText("Seu título aqui",250,cy-10,64,"#2C2C2C","DM Sans"),
+      tplText("Texto de apoio",250,cy+78,28,"#2C2C2C","DM Sans")
+    ];
+  };
+  const boaha=()=>{
+    const H=FORMATS["9:16"].h,cy=H/2;
+    return [
+      tplRect(250,cy,500,H,"#F7F3EE"),
+      tplText("boah.a",250,cy-90,72,"#2C2C2C","Playfair Display"),
+      tplRect(250,cy-18,48,2,"#2C2C2C"),
+      tplText("joias para se lembrar de você",250,cy+42,26,"#2C2C2C","DM Sans",{textWidth:380})
+    ];
+  };
+  return [
+    mk("Studio GH (base)","4:5",studioGH("4:5")),
+    mk("Studio GH story (base)","9:16",studioGH("9:16")),
+    mk("boah.a (base)","9:16",boaha())
+  ];
+}
+function saveTemplates(){
+  try{localStorage.setItem(TEMPLATES_KEY,JSON.stringify(templates))}catch(e){console.warn("Templates save skipped",e)}
+}
+function loadTemplates(){
+  try{
+    const parsed=JSON.parse(localStorage.getItem(TEMPLATES_KEY)||"null");
+    templates=Array.isArray(parsed)?parsed.filter(t=>t&&typeof t.id==="string"&&Array.isArray(t.layers)):[];
+  }catch(e){templates=[]}
+  if(!localStorage.getItem(TEMPLATES_SEEDED_KEY)){
+    templates=[...baseTemplates(),...templates];
+    try{localStorage.setItem(TEMPLATES_SEEDED_KEY,"1")}catch(e){}
+    saveTemplates();
+  }
+  renderTemplates();
+}
+async function cloneLayersWithAssets(source){
+  const out=[];
+  for(const raw of source){
+    const l={...raw,id:newId()};
+    if(l.type==="image"){
+      const src=l.src||"";delete l.src;
+      l.assetId=newId();
+      if(src){assetStore.set(l.assetId,src);await idbPutAsset(l.assetId,src);if(assetDbFailed)l.src=src}
+    }
+    out.push(l);
+  }
+  return out;
+}
+window.saveAsTemplate=async()=>{
+  finishAllContinuousEdits();persistDraftNow();
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const current=activeProject();
+  const suggested=(current?current.name:(pt?"Meu template":"My template"))+(pt?" (template)":" (template)");
+  const name=prompt(pt?"Nome do template":"Template name",suggested);
+  if(name===null)return;
+  const trimmed=name.trim().slice(0,80);
+  if(!trimmed)return;
+  const source=await resolveProjectLayers({layers:projectLayersSnapshot(),format:canvasFormat});
+  const tplLayers=await cloneLayersWithAssets(source);
+  const now=Date.now();
+  templates.unshift({id:"t"+now+Math.random().toString(16).slice(2),name:trimmed,createdAt:now,updatedAt:now,canvasH:CANVAS_H,format:canvasFormat,layers:tplLayers});
+  saveTemplates();renderTemplates();
+  toast(pt?"Template salvo":"Template saved");
+};
+window.useTemplate=async id=>{
+  const t=templates.find(x=>x.id===id);if(!t)return;
+  finishAllContinuousEdits();persistDraftNow();
+  const source=await resolveProjectLayers(t);
+  const copyLayers=await cloneLayersWithAssets(source);
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const baseName=t.name.replace(/\s*\(base\)\s*$/i,"");
+  const p=createProjectRecord(baseName,copyLayers);
+  p.format=validFormat(t.format);p.canvasH=FORMATS[p.format].h;
+  projects.unshift(p);
+  saveProjects();renderProjects();
+  await openProjectById(p.id,false);
+  selectedId=null;renderEditor();
+  if(window.v60SetPanel)window.v60SetPanel(false,"tools");
+  show("create");toast(p.name+(pt?" — novo projeto do template":" — new project from template"));
+};
+window.renameTemplate=id=>{
+  const t=templates.find(x=>x.id===id);if(!t)return;
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const name=prompt(pt?"Nome do template":"Template name",t.name);
+  if(name===null)return;
+  const trimmed=name.trim().slice(0,80);
+  if(!trimmed)return;
+  t.name=trimmed;t.updatedAt=Date.now();saveTemplates();renderTemplates();
+};
+window.deleteTemplate=id=>{
+  const t=templates.find(x=>x.id===id);if(!t)return;
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  if(!confirm((pt?"Excluir o template “":"Delete template “")+t.name+"”?"))return;
+  const assetIds=(t.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId);
+  templates=templates.filter(x=>x.id!==id);
+  const stillUsed=new Set([...projects,...templates].flatMap(x=>(x.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId)));
+  assetIds.forEach(a=>{if(!stillUsed.has(a))idbDeleteAsset(a)});
+  saveTemplates();renderTemplates();
+};
+function renderTemplates(){
+  const grid=$("templatesGrid");if(!grid)return;
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  if(!templates.length){grid.innerHTML=`<div class="empty"><strong>${pt?"Nenhum template ainda.":"No templates yet."}</strong><br><br>${pt?"Salve o projeto atual como template e ele aparece aqui.":"Save the current project as a template and it will appear here."}</div>`;return}
+  grid.innerHTML=templates.map(t=>{
+    const count=(t.layers||[]).length;
+    return `<article class="card project-card template-card">
+      <div class="project-info">
+        <strong class="project-name" title="${esc(t.name)}">${esc(t.name)}</strong>
+        ${t.base?`<span class="project-badge template-badge">${pt?"Base":"Base"}</span>`:""}
+        <small>${validFormat(t.format)} · ${count} ${pt?(count===1?"camada":"camadas"):(count===1?"layer":"layers")}</small>
+      </div>
+      <div class="project-actions">
+        <button class="remix-btn" onclick="useTemplate('${t.id}')">${pt?"Usar template":"Use template"}</button>
+        <button class="project-btn" onclick="renameTemplate('${t.id}')">${pt?"Renomear":"Rename"}</button>
+        <button class="project-btn project-delete" onclick="deleteTemplate('${t.id}')">${pt?"Excluir":"Delete"}</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+window.renderTemplates=renderTemplates;
 
 function commitHistory(){const snap=stateJSON();if(history[historyIndex]===snap){updateHistoryUI();saveDraft();return}history=history.slice(0,historyIndex+1);history.push(snap);historyIndex=history.length-1;updateHistoryUI();saveDraft()}
 function updateHistoryUI(){if($('undoBtn'))$('undoBtn').disabled=historyIndex<=0;if($('redoBtn'))$('redoBtn').disabled=historyIndex>=history.length-1}
@@ -329,7 +474,7 @@ function finishAllContinuousEdits(){Object.keys(pendingEdits).forEach(finishCont
 window.undo=()=>{finishAllContinuousEdits();if(historyIndex<=0)return;historyIndex--;restoreState(history[historyIndex]);toast("Undid last change")}
 window.redo=()=>{finishAllContinuousEdits();if(historyIndex>=history.length-1)return;historyIndex++;restoreState(history[historyIndex]);toast("Redid last change")}
 window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){const tag=document.activeElement?.tagName;if(tag==="INPUT"&&document.activeElement.type==="text")return;e.preventDefault();e.shiftKey?redo():undo()}})
-window.show=function(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='saved')renderSaved();if(id==='projects')renderProjects();window.scrollTo({top:0,behavior:'smooth'})}
+window.show=function(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='saved')renderSaved();if(id==='projects'){renderProjects();renderTemplates()}window.scrollTo({top:0,behavior:'smooth'})}
 function styleCSS(s){const color=(s.color||'#151515').toLowerCase();let x=`color:${color};font-size:${s.size||54}px;`;if(s.style==='outline'){const edge=color==='#ffffff'||color==='#fff'?'#151515':'#fff';x+=`-webkit-text-stroke:1px ${edge};paint-order:stroke fill;text-shadow:1px 1px 0 ${edge},-1px 1px 0 ${edge},1px -1px 0 ${edge},-1px -1px 0 ${edge};`}if(s.style==='shadow')x+='text-shadow:3px 3px 0 rgba(0,0,0,.3);';if(s.style==='bubble')x+='background:#fff;padding:12px 16px;border-radius:18px;box-shadow:0 3px 0 rgba(0,0,0,.12);';return x}
 function card(s){const preview=s.cat==='Shape'?`<svg viewBox="0 0 180 180" style="width:70%;height:70%;overflow:visible"><circle cx="58" cy="72" r="35" fill="#ff961a"/><rect x="90" y="38" width="55" height="55" rx="10" fill="#151515"/><path d="M82 100 L120 160 L44 160 Z" fill="#ff961a"/></svg>`:`<div class="text-layer" style="${styleCSS(s)}">${esc(s.text)}</div>`;return `<article class="card"><div class="preview">${preview}</div><div class="card-info"><small>${s.cat==='Type'?'Typography':s.cat||'Created'}</small><div class="card-actions"><button class="remix-btn" onclick='remixSticker(${JSON.stringify(s)})'>Remix ↗</button><button class="save" aria-label="Save graphic" onclick='toggleSave(${JSON.stringify(s)})'>${saved.some(x=>x.id===s.id)?'♥':'♡'}</button></div></div></article>`}
 function renderHome(){/* The home screen is intentionally focused on starting a new design. */}

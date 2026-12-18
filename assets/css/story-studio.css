@@ -4235,3 +4235,12 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
 .format-btn{border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:6px 12px;font-size:12px;font-weight:900;color:var(--ink);cursor:pointer}
 .format-btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .format-dims{margin-left:auto;font-size:11px;font-weight:800;color:var(--muted)}
+
+/* Templates */
+#templatesGrid{grid-template-columns:1fr!important}
+@media(min-width:800px){#templatesGrid{grid-template-columns:repeat(3,1fr)!important}}
+.templates-head{margin:36px 0 16px}
+.templates-head h2{color:#2c2c2c!important;margin:4px 0 6px}
+.templates-head .sub{color:var(--muted)}
+.template-badge{background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+#projects .hero .btn.template-save-btn{background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--line)}
