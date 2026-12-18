@@ -4204,3 +4204,20 @@ body.keyboard-open #create .v63-panel-head,body:has(#textValue:focus) #create .v
     flex:0 0 auto!important;
   }
 }
+
+/* Project library (issue #10) */
+#projectsGrid{grid-template-columns:1fr!important}
+@media(min-width:800px){#projectsGrid{grid-template-columns:repeat(3,1fr)!important}}
+#projects .hero{background:#fffefa!important;color:#2c2c2c!important;border:1px solid var(--line)}
+#projects .hero h2{color:#2c2c2c!important}
+#projects .hero .sub{color:var(--muted)!important}
+#projects .hero .btn{background:var(--ink)!important;color:#fff!important}
+.project-card{padding:16px;display:grid;gap:12px;align-content:start}
+.project-card.project-active{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.project-info{display:grid;gap:4px;min-width:0}
+.project-name{color:#2c2c2c!important;font-size:18px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-info small{color:var(--muted);font-weight:700}
+.project-badge{justify-self:start;background:var(--accent);color:#fff;border-radius:999px;padding:2px 9px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.1em}
+.project-actions{display:flex;flex-wrap:wrap;gap:6px}
+.project-btn{border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:8px 12px;font-size:12px;font-weight:900;color:var(--ink)}
+.project-delete{color:#b3261e}
