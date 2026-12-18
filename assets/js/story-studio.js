@@ -13,11 +13,12 @@ try{
 }
 let layers=[],selectedId=null,history=[],historyIndex=-1,pendingEdits={},drag=null,dragBefore=null;
 let pointers=new Map(),gesture=null,autosaveTimer=null,assetStore=new Map(),suppressClick=false,cropMode=false;
+let projects=[],activeProjectId=null,projectsReady=false;
 const $=id=>document.getElementById(id);
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
 function stateJSON(){return JSON.stringify(layers.map(l=>l.type==='image'?({...l,src:undefined}):l))}
 function fullDraftJSON(){return JSON.stringify(layers)}
-function persistDraftNow(){clearTimeout(autosaveTimer);autosaveTimer=null;try{localStorage.setItem("stickerStudioDraft",fullDraftJSON());localStorage.setItem("stickerStudioDraftAt",Date.now());localStorage.setItem("stickerStudioDraftCanvasH",String(CANVAS_H))}catch(e){console.warn("Draft save skipped",e)}}
+function persistDraftNow(){clearTimeout(autosaveTimer);autosaveTimer=null;try{localStorage.setItem("stickerStudioDraft",fullDraftJSON());localStorage.setItem("stickerStudioDraftAt",Date.now());localStorage.setItem("stickerStudioDraftCanvasH",String(CANVAS_H))}catch(e){console.warn("Draft save skipped",e)}syncActiveProject()}
 function saveDraft(){clearTimeout(autosaveTimer);autosaveTimer=setTimeout(persistDraftNow,900)}
 window.addEventListener("pagehide",persistDraftNow);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistDraftNow()});
@@ -56,6 +57,220 @@ function restoreDraftIfAvailable(){
     return false;
   }
 }
+
+/* ---- Project library (issue #10) ----
+   Metadata (id, name, timestamps, layers without image src) lives in
+   localStorage under storyStudioProjects; image data URLs live in
+   IndexedDB keyed by assetId so photos do not exhaust the localStorage
+   quota. stickerStudioDraft keeps mirroring the active project (full
+   layers, src inline) as a rollback-safe copy, and stickerStudioSaved
+   is untouched. If IndexedDB is unavailable, image src falls back to
+   inline storage inside the project layers. */
+const PROJECTS_KEY="storyStudioProjects",ACTIVE_PROJECT_KEY="storyStudioActiveProjectId";
+let assetDbPromise=null,assetDbFailed=false;
+function assetDb(){
+  if(assetDbFailed||!("indexedDB" in window))return Promise.reject(new Error("IndexedDB unavailable"));
+  if(!assetDbPromise)assetDbPromise=new Promise((resolve,reject)=>{
+    const req=indexedDB.open("story-studio-assets",1);
+    req.onupgradeneeded=()=>{req.result.createObjectStore("assets")};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>{assetDbFailed=true;reject(req.error)};
+  });
+  return assetDbPromise;
+}
+function idbOp(mode,fn){
+  return assetDb().then(db=>new Promise((resolve,reject)=>{
+    const tx=db.transaction("assets",mode),store=tx.objectStore("assets");
+    const req=fn(store);
+    if(req){req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)}
+    tx.oncomplete=()=>resolve(req?req.result:undefined);
+    tx.onerror=()=>reject(tx.error);
+  }));
+}
+const idbPutAsset=(id,src)=>idbOp("readwrite",st=>st.put(src,id)).catch(e=>{console.warn("Asset store skipped",e);return false});
+const idbGetAsset=id=>idbOp("readonly",st=>st.get(id)).catch(()=>undefined);
+const idbDeleteAsset=id=>idbOp("readwrite",st=>st.delete(id)).catch(()=>false);
+function projectLayersSnapshot(){
+  return layers.map(l=>{
+    if(l.type!=="image")return {...l};
+    if(!l.assetId){l.assetId=newId()}
+    if(l.src)assetStore.set(l.assetId,l.src);
+    const copy={...l};delete copy.src;
+    if(assetDbFailed&&l.src)copy.src=l.src; /* inline fallback */
+    return copy;
+  });
+}
+function saveProjects(){
+  try{
+    localStorage.setItem(PROJECTS_KEY,JSON.stringify(projects));
+    if(activeProjectId)localStorage.setItem(ACTIVE_PROJECT_KEY,activeProjectId);
+  }catch(e){console.warn("Projects save skipped",e)}
+}
+function activeProject(){return projects.find(p=>p.id===activeProjectId)||null}
+function syncActiveProject(){
+  if(!projectsReady)return;
+  const p=activeProject();if(!p)return;
+  p.layers=projectLayersSnapshot();
+  p.canvasH=CANVAS_H;
+  p.updatedAt=Date.now();
+  saveProjects();
+  p.layers.forEach(l=>{if(l.type==="image"&&l.assetId&&assetStore.has(l.assetId))idbPutAsset(l.assetId,assetStore.get(l.assetId))});
+  const grid=$("projectsGrid");if(grid&&$("projects")?.classList.contains("active"))renderProjects();
+}
+function defaultProjectName(){
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  return (pt?"Projeto ":"Project ")+(projects.length+1);
+}
+function createProjectRecord(name,projectLayers){
+  const now=Date.now();
+  return {id:"p"+now+Math.random().toString(16).slice(2),name:name||defaultProjectName(),createdAt:now,updatedAt:now,canvasH:CANVAS_H,layers:projectLayers||[]};
+}
+async function resolveProjectLayers(p){
+  const out=[];
+  for(const raw of (p.layers||[])){
+    const l={...raw};
+    if(l.type==="image"){
+      if(!l.src&&l.assetId)l.src=assetStore.get(l.assetId)||await idbGetAsset(l.assetId)||"";
+      if(l.assetId&&l.src)assetStore.set(l.assetId,l.src);
+    }
+    out.push(l);
+  }
+  if(p.canvasH&&p.canvasH!==CANVAS_H)migrateDraftCanvas(out,p.canvasH);
+  return out;
+}
+async function openProjectById(id,announce=true){
+  const p=projects.find(x=>x.id===id);if(!p)return false;
+  finishAllContinuousEdits();persistDraftNow();
+  layers=await resolveProjectLayers(p);
+  activeProjectId=p.id;
+  selectedId=layers.length?layers[layers.length-1].id:null;
+  history=[stateJSON()];historyIndex=0;
+  saveProjects();renderEditor();updateHistoryUI();persistDraftNow();
+  if(announce){show("create");toast(p.name)}
+  return true;
+}
+window.openProject=id=>openProjectById(id);
+window.createProject=async()=>{
+  finishAllContinuousEdits();persistDraftNow();
+  const p=createProjectRecord(null,[]);
+  projects.unshift(p);activeProjectId=p.id;
+  layers=[];selectedId=null;history=[stateJSON()];historyIndex=0;
+  saveProjects();renderEditor();updateHistoryUI();persistDraftNow();
+  show("create");toast(p.name);
+};
+window.renameProject=id=>{
+  const p=projects.find(x=>x.id===id);if(!p)return;
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const name=prompt(pt?"Nome do projeto":"Project name",p.name);
+  if(name===null)return;
+  const trimmed=name.trim().slice(0,80);
+  if(!trimmed)return;
+  p.name=trimmed;p.updatedAt=Date.now();saveProjects();renderProjects();
+};
+window.duplicateProject=async id=>{
+  const p=projects.find(x=>x.id===id);if(!p)return;
+  if(id===activeProjectId){finishAllContinuousEdits();persistDraftNow()}
+  const source=await resolveProjectLayers(p);
+  const copyLayers=[];
+  for(const raw of source){
+    const l={...raw,id:newId()};
+    if(l.type==="image"){
+      const src=l.src||"";delete l.src;
+      l.assetId=newId();
+      if(src){assetStore.set(l.assetId,src);await idbPutAsset(l.assetId,src);if(assetDbFailed)l.src=src}
+    }
+    copyLayers.push(l);
+  }
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const copy=createProjectRecord(p.name+(pt?" (cópia)":" (copy)"),copyLayers);
+  projects.unshift(copy);saveProjects();renderProjects();toast(copy.name);
+};
+window.deleteProject=async id=>{
+  const p=projects.find(x=>x.id===id);if(!p)return;
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  if(!confirm((pt?"Excluir o projeto “":"Delete project “")+p.name+"”?"))return;
+  const wasActive=id===activeProjectId;
+  const assetIds=(p.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId);
+  projects=projects.filter(x=>x.id!==id);
+  const stillUsed=new Set(projects.flatMap(x=>(x.layers||[]).filter(l=>l.type==="image"&&l.assetId).map(l=>l.assetId)));
+  assetIds.forEach(a=>{if(!stillUsed.has(a))idbDeleteAsset(a)});
+  if(wasActive){
+    if(!projects.length)projects.push(createProjectRecord(null,[]));
+    activeProjectId=projects[0].id;
+    layers=await resolveProjectLayers(projects[0]);
+    selectedId=layers.length?layers[layers.length-1].id:null;
+    history=[stateJSON()];historyIndex=0;
+    renderEditor();updateHistoryUI();
+  }
+  saveProjects();persistDraftNow();renderProjects();
+};
+function formatProjectDate(ts){
+  try{return new Intl.DateTimeFormat((localStorage.getItem("storyStudioLanguage")||"pt")==="en"?"en-US":"pt-BR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(ts))}catch(e){return ""}
+}
+function renderProjects(){
+  const grid=$("projectsGrid");if(!grid)return;
+  const pt=(localStorage.getItem("storyStudioLanguage")||"pt")!=="en";
+  const sorted=[...projects].sort((a,b)=>b.updatedAt-a.updatedAt);
+  if(!sorted.length){grid.innerHTML=`<div class="empty"><strong>${pt?"Nenhum projeto ainda.":"No projects yet."}</strong><br><br>${pt?"Crie um projeto e ele aparece aqui.":"Create a project and it will appear here."}</div>`;return}
+  grid.innerHTML=sorted.map(p=>{
+    const count=(p.layers||[]).length;
+    const active=p.id===activeProjectId;
+    return `<article class="card project-card${active?" project-active":""}">
+      <div class="project-info">
+        <strong class="project-name" title="${esc(p.name)}">${esc(p.name)}</strong>
+        ${active?`<span class="project-badge">${pt?"Ativo":"Active"}</span>`:""}
+        <small>${count} ${pt?(count===1?"camada":"camadas"):(count===1?"layer":"layers")} · ${pt?"editado":"edited"} ${esc(formatProjectDate(p.updatedAt))}</small>
+      </div>
+      <div class="project-actions">
+        <button class="remix-btn" onclick="openProject('${p.id}')">${pt?"Abrir":"Open"}</button>
+        <button class="project-btn" onclick="renameProject('${p.id}')">${pt?"Renomear":"Rename"}</button>
+        <button class="project-btn" onclick="duplicateProject('${p.id}')">${pt?"Duplicar":"Duplicate"}</button>
+        <button class="project-btn project-delete" onclick="deleteProject('${p.id}')">${pt?"Excluir":"Delete"}</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+window.renderProjects=renderProjects;
+async function initProjects(recoveredDraft){
+  try{
+    const raw=localStorage.getItem(PROJECTS_KEY);
+    const parsed=raw?JSON.parse(raw):null;
+    projects=Array.isArray(parsed)?parsed.filter(p=>p&&typeof p.id==="string"&&Array.isArray(p.layers)):[];
+  }catch(e){projects=[]}
+  activeProjectId=localStorage.getItem(ACTIVE_PROJECT_KEY);
+  if(!projects.length){
+    /* First run with the library: the current draft (already restored
+       into layers by the boot path) becomes the first project. The
+       stickerStudioDraft mirror stays as the rollback copy. */
+    const p=createProjectRecord(null,projectLayersSnapshot());
+    const draftAt=Number(localStorage.getItem("stickerStudioDraftAt"));
+    if(draftAt){p.createdAt=draftAt;p.updatedAt=draftAt}
+    projects=[p];activeProjectId=p.id;
+    projectsReady=true;saveProjects();
+    p.layers.forEach(l=>{if(l.type==="image"&&l.assetId&&assetStore.has(l.assetId))idbPutAsset(l.assetId,assetStore.get(l.assetId))});
+    renderProjects();
+    return;
+  }
+  if(!projects.some(p=>p.id===activeProjectId))activeProjectId=[...projects].sort((a,b)=>b.updatedAt-a.updatedAt)[0].id;
+  projectsReady=true;
+  const p=activeProject();
+  const draftAt=Number(localStorage.getItem("stickerStudioDraftAt"))||0;
+  if(p&&(!recoveredDraft||p.updatedAt>draftAt+1000)){
+    /* The draft mirror is missing or older than the library (e.g. it
+       hit the localStorage quota): restore the active project from
+       the library + IndexedDB instead. */
+    layers=await resolveProjectLayers(p);
+    selectedId=layers.length?layers[layers.length-1].id:null;
+    history=[stateJSON()];historyIndex=0;
+    renderEditor();updateHistoryUI();
+    if(layers.length)show("create");
+  }else{
+    /* Draft mirror is current: fold it back into the active project. */
+    syncActiveProject();
+  }
+  saveProjects();renderProjects();
+}
+
 function commitHistory(){const snap=stateJSON();if(history[historyIndex]===snap){updateHistoryUI();saveDraft();return}history=history.slice(0,historyIndex+1);history.push(snap);historyIndex=history.length-1;updateHistoryUI();saveDraft()}
 function updateHistoryUI(){if($('undoBtn'))$('undoBtn').disabled=historyIndex<=0;if($('redoBtn'))$('redoBtn').disabled=historyIndex>=history.length-1}
 function restoreState(s){layers=JSON.parse(s).map(l=>{if(l.type==='image'&&!l.src&&l.assetId)l.src=assetStore.get(l.assetId)||'';return l});selectedId=layers.length?layers[layers.length-1].id:null;renderEditor();updateHistoryUI();saveDraft()}
@@ -65,7 +280,7 @@ function finishAllContinuousEdits(){Object.keys(pendingEdits).forEach(finishCont
 window.undo=()=>{finishAllContinuousEdits();if(historyIndex<=0)return;historyIndex--;restoreState(history[historyIndex]);toast("Undid last change")}
 window.redo=()=>{finishAllContinuousEdits();if(historyIndex>=history.length-1)return;historyIndex++;restoreState(history[historyIndex]);toast("Redid last change")}
 window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){const tag=document.activeElement?.tagName;if(tag==="INPUT"&&document.activeElement.type==="text")return;e.preventDefault();e.shiftKey?redo():undo()}})
-window.show=function(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='saved')renderSaved();window.scrollTo({top:0,behavior:'smooth'})}
+window.show=function(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='saved')renderSaved();if(id==='projects')renderProjects();window.scrollTo({top:0,behavior:'smooth'})}
 function styleCSS(s){const color=(s.color||'#151515').toLowerCase();let x=`color:${color};font-size:${s.size||54}px;`;if(s.style==='outline'){const edge=color==='#ffffff'||color==='#fff'?'#151515':'#fff';x+=`-webkit-text-stroke:1px ${edge};paint-order:stroke fill;text-shadow:1px 1px 0 ${edge},-1px 1px 0 ${edge},1px -1px 0 ${edge},-1px -1px 0 ${edge};`}if(s.style==='shadow')x+='text-shadow:3px 3px 0 rgba(0,0,0,.3);';if(s.style==='bubble')x+='background:#fff;padding:12px 16px;border-radius:18px;box-shadow:0 3px 0 rgba(0,0,0,.12);';return x}
 function card(s){const preview=s.cat==='Shape'?`<svg viewBox="0 0 180 180" style="width:70%;height:70%;overflow:visible"><circle cx="58" cy="72" r="35" fill="#ff961a"/><rect x="90" y="38" width="55" height="55" rx="10" fill="#151515"/><path d="M82 100 L120 160 L44 160 Z" fill="#ff961a"/></svg>`:`<div class="text-layer" style="${styleCSS(s)}">${esc(s.text)}</div>`;return `<article class="card"><div class="preview">${preview}</div><div class="card-info"><small>${s.cat==='Type'?'Typography':s.cat||'Created'}</small><div class="card-actions"><button class="remix-btn" onclick='remixSticker(${JSON.stringify(s)})'>Remix ↗</button><button class="save" aria-label="Save graphic" onclick='toggleSave(${JSON.stringify(s)})'>${saved.some(x=>x.id===s.id)?'♥':'♡'}</button></div></div></article>`}
 function renderHome(){/* The home screen is intentionally focused on starting a new design. */}
@@ -239,7 +454,7 @@ document.addEventListener('paste',e=>{const item=[...(e.clipboardData?.items||[]
 window.removeBackground=async()=>{const l=selected();if(!l||l.type!=='image')return false;const fb=$('bgProcessFeedback'),title=$('bgpTitle'),sub=$('bgpSub'),bar=$('bgpProgress'),btn=$('removeBgBtn');let progressTimer;const show=(pct,msg,detail)=>{fb.classList.add('active');fb.classList.remove('done');title.textContent=msg;sub.textContent=detail;bar.style.width=pct+'%';setProgress(pct)};try{btn.disabled=true;btn.textContent='Removing…';show(3,'Preparing your cutout…','Keep this screen open. The first removal may take a little longer.');let n=5;progressTimer=setInterval(()=>{if(n<88){n+=n<20?3:n<55?1.2:.35;bar.style.width=Math.min(88,n)+'%';setProgress(Math.min(88,n))}},650);const srcImg=await loadImg(l.src);const max=1024,sc=Math.min(1,max/Math.max(srcImg.naturalWidth,srcImg.naturalHeight));const cc=document.createElement('canvas');cc.width=Math.max(1,Math.round(srcImg.naturalWidth*sc));cc.height=Math.max(1,Math.round(srcImg.naturalHeight*sc));cc.getContext('2d').drawImage(srcImg,0,0,cc.width,cc.height);const input=await new Promise((resolve,reject)=>cc.toBlob(b=>b?resolve(b):reject(Error('Could not prepare image')),'image/png'));show(12,'Removing the background…','Your image is being processed. You can keep waiting; it has not frozen.');const mod=await import('https://esm.sh/@imgly/background-removal@1.7.0');const fn=mod.default||mod.removeBackground;if(typeof fn!=='function')throw Error('unavailable');const blob=await fn(input,{progress:(k,c,t)=>{if(t){const pct=Math.max(12,Math.min(96,Math.round(c/t*100)));bar.style.width=pct+'%';setProgress(pct);sub.textContent='Processing image… '+pct+'%'}}});l.src=await readData(blob);/* Persist the cutout as a data URL, not a blob URL: blob URLs die on reload, so a saved draft would restore a broken image. Data URLs survive in stickerStudioDraft (see the photo-recovery test). */if(l.assetId)assetStore.set(l.assetId,l.src);else{l.assetId=newId();assetStore.set(l.assetId,l.src)}l.fit='contain';l.name=(l.name||'photo').replace(/\.[^.]+$/,'')+' cutout.png';commitHistory();renderEditor();clearInterval(progressTimer);fb.classList.add('done');title.textContent='Background removed!';sub.textContent='Your cutout is ready. You can now erase any small leftovers.';bar.style.width='100%';setProgress(100);$('status').textContent='Background removed. Outline is now ready.';setTimeout(()=>{fb.classList.remove('active','done');setProgress(0)},2600);return true}catch(e){console.error(e);clearInterval(progressTimer);fb.classList.add('active');fb.classList.remove('done');title.textContent='Could not remove the background';sub.textContent='Check your connection and try again. Your original photo is still available.';bar.style.width='0%';$('status').textContent='Background removal could not load.';toast('Background removal unavailable');setProgress(0);return false}finally{clearInterval(progressTimer);btn.disabled=false;btn.textContent='Remove background'}}
 window.stickerize=async()=>{const l=selected();if(!l||l.type!=='image'){toast('Select a photo first');return}const removed=await removeBackground();if(!removed)return;const x=selected();if(x&&x.type==='image'){commitHistory();x.stickerOutline=7;x.stickerOutlineColor='#ffffff';x.stickerShadow=10;renderEditor();commitHistory();toast('Photo cutout ready')}}
 function setProgress(n){$('progress').style.width=n+'%'}
-window.newCanvas=()=>{finishAllContinuousEdits();if(!layers.length)return;commitHistory();layers=[];selectedId=null;renderEditor();commitHistory();localStorage.removeItem('stickerStudioDraft');toast('New design')}
+window.newCanvas=()=>{finishAllContinuousEdits();if(!layers.length)return;if(projectsReady){window.createProject();return}commitHistory();layers=[];selectedId=null;renderEditor();commitHistory();localStorage.removeItem('stickerStudioDraft');toast('New design')}
 window.saveComposition=()=>{const data={layers:layers.map(l=>({...l}))};saved=[{id:'comp'+Date.now(),text:'Composition',cat:'Created',color:'#151515',style:'clean',data},...saved];localStorage.setItem('stickerStudioSaved',JSON.stringify(saved));toast('Composition saved')}
 async function renderBlob(){const base=1400,baseH=Math.round(base*CANVAS_H/CANVAS_W),c=document.createElement('canvas');c.width=base;c.height=baseH;const ctx=c.getContext('2d',{alpha:true});ctx.clearRect(0,0,base,baseH);for(const l of layers){if(l.visible===false)continue;ctx.save();ctx.globalAlpha=l.opacity;ctx.translate(l.x*(base/CANVAS_W),l.y*(base/CANVAS_W));ctx.rotate(l.rotation*Math.PI/180);ctx.scale(l.scale*(base/CANVAS_W),l.scale*(base/CANVAS_W));if(l.type==='text'){drawTextCanvas(ctx,l)}else if(l.type==='shape'){await drawShapeCanvas(ctx,l)}else{try{const img=await loadImg(l.src);drawImageCanvas(ctx,l,img)}catch(e){console.warn('Could not render image layer',e)}}ctx.restore()}const pad=2;const px=ctx.getImageData(0,0,base,baseH).data;let minX=base,minY=baseH,maxX=-1,maxY=-1;for(let y=0;y<baseH;y++){for(let x=0;x<base;x++){if(px[(y*base+x)*4+3]>8){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}}}if(maxX<0)return new Blob();minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(base-1,maxX+pad);maxY=Math.min(baseH-1,maxY+pad);const out=document.createElement('canvas');out.width=maxX-minX+1;out.height=maxY-minY+1;out.getContext('2d').drawImage(c,minX,minY,out.width,out.height,0,0,out.width,out.height);return await new Promise(r=>out.toBlob(r,'image/png'))}
 
@@ -342,6 +557,7 @@ try{
      editor instead of leaving them on home with the draft silently restored. */
   if(recoveredDraft)show('create');
   renderHome();renderSaved();
+  initProjects(recoveredDraft);
 }catch(e){
   console.error('Sticker Studio boot error:',e);
   const status=$('status');
@@ -580,7 +796,7 @@ const dict={
 "Your Story starts here":"Seu Story começa aqui",
 "Edit text":"Editar texto",
 "Edit shape":"Editar forma",
-"Edit photo":"Editar foto",};
+"Edit photo":"Editar foto","Projects":"Projetos","Your projects.":"Seus projetos.","Your library":"Sua biblioteca","New project":"Novo projeto","New project ＋":"Novo projeto ＋","Projects saved on this device. Open one to keep editing where you left off.":"Projetos salvos neste dispositivo. Abra um para continuar de onde parou.",};
 let lang="pt";
 const languageVersion="ptbr-default-v1";
 try{
